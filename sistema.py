@@ -31,6 +31,24 @@ CONSULTAS = {
         "Rotas": "ip route",
         "Configuração": "nmcli device show",
     },
+    "Hardware": {
+        "Processador": "lscpu",
+        "Dispositivos e drivers": "lspci -nnk",
+        "USB": "lsusb",
+        "Módulos carregados": "lsmod",
+    },
+    "Segurança": {
+        "Identidade e grupos": "id",
+        "Permissões de um caminho": "stat -L --",
+    },
+    "Registros": {
+        "Eventos recentes": "journalctl -b -n 200 --no-pager",
+        "Sistema": "journalctl --system -b -n 200 --no-pager",
+        "Avisos e erros": "journalctl -b -p warning -n 200 --no-pager",
+        "Kernel": "journalctl -b -k -n 200 --no-pager",
+        "Inicialização anterior": "journalctl -b -1 -n 200 --no-pager",
+        "Sessão do usuário": "journalctl --user -b -n 200 --no-pager",
+    },
 }
 GERENCIADOR = "DNF" if Path("/etc/fedora-release").exists() or (
     Path("/usr/bin/dnf").exists() and not Path("/usr/bin/apt").exists()) else "APT"
@@ -41,6 +59,16 @@ if GERENCIADOR == "DNF":
         "Repositórios": "dnf repolist",
         "Dependências": "rpm -q --requires",
     }
+
+for nome, comando in (("Estado do UFW", "/usr/sbin/ufw status"),
+                      ("Zonas ativas", "firewall-cmd --get-active-zones"),
+                      ("Regras nftables", "/usr/sbin/nft list ruleset")):
+    if shutil.which(comando.split()[0]):
+        CONSULTAS["Segurança"][nome] = comando
+
+for arquivo in ("syslog", "messages", "kern.log"):
+    if (Path("/var/log") / arquivo).is_file():
+        CONSULTAS["Registros"][arquivo] = f"tail -n 200 /var/log/{arquivo}"
 
 if shutil.which("nix-channel"):
     CONSULTAS["Pacotes"]["Canais Nix"] = "nix-channel --list"
@@ -56,6 +84,13 @@ def pacote(nome):
 
 def consultar(pagina, opcao, valor=""):
     args = CONSULTAS[pagina][opcao].split()
+    if opcao == "Permissões de um caminho":
+        if not valor:
+            raise ValueError("Informe um arquivo ou uma pasta.")
+        if valor.startswith("~") and valor != "~" and not valor.startswith("~/"):
+            raise ValueError("Use ~/ para indicar sua pasta pessoal.")
+        caminho = Path(valor).expanduser()
+        args.append(str(Path.home() / caminho))
     if opcao == "Dependências":
         args.append(pacote_rpm(valor) if GERENCIADOR == "DNF" else pacote(valor))
     if opcao == "SMART":

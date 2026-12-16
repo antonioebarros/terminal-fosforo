@@ -29,6 +29,20 @@ with tempfile.TemporaryDirectory() as pasta:
     esperar()
     t = app.pagina().ativo
     assert t.pid > 0
+    app.animar_cursor.set_active(False)
+    assert t.pulso is None and not tema.preferencias()["animar_cursor"]
+    app.animar_cursor.set_active(True)
+    assert tema.preferencias()["animar_cursor"]
+    if t.has_focus() and t.get_settings().get_property("gtk-enable-animations"):
+        assert t.pulso
+    for nome in ("Hardware", "Segurança", "Registros"):
+        assert nome in app.botoes
+        with patch("resumo.consultar", return_value=([Item("Teste", "Grupo", "Texto", "Info")], "Teste")):
+            app.botoes[nome].clicked()
+            esperar()
+            assert app.paginas.get_visible_child_name() == nome and not t.pulso
+    app.abrir("Terminal")
+    esperar()
     if app.shell.endswith("/bash") and hasattr(t, "get_text_range_format"):
         def linhas():
             esperar()
@@ -74,6 +88,68 @@ with tempfile.TemporaryDirectory() as pasta:
     app.buscar()
     assert t.get_has_selection()
     app.pesquisar()
+    esperar()
+    assert app.botao_copiar.get_sensitive()
+    with patch.object(Gtk.Clipboard, "get") as obter:
+        clipboard = obter.return_value
+        app.botao_copiar.clicked()
+        clipboard.set_text.assert_called_once_with("fosforo-ok", -1)
+        copiar = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
+        copiar.keyval = Gdk.KEY_Insert
+        copiar.state = Gdk.ModifierType.CONTROL_MASK
+        assert app.tecla(app, copiar)
+        copiar.keyval = Gdk.KEY_c
+        assert not app.tecla(app, copiar)  # Ctrl+C continua disponível para o shell.
+        copiar.state |= Gdk.ModifierType.SHIFT_MASK
+        assert app.tecla(app, copiar)
+        assert clipboard.set_text.call_count == 3
+        t.unselect_all()
+        esperar()
+        assert not app.botao_copiar.get_sensitive()
+        clipboard.reset_mock()
+        assert app.tecla(app, copiar)
+        clipboard.set_text.assert_not_called()
+    if hasattr(t, "get_context_menu"):
+        # Arraste entre duas linhas reais, com uma quebra automática no meio.
+        trecho = "ação " + "x" * t.get_column_count() + " fim"
+        t.feed(("\r\nABC " + trecho + "\r\nsegunda linha XYZ").encode())
+        esperar()
+        linha = t.get_cursor_position()[1] - int(t.get_vadjustment().get_value())
+        margem = t.get_style_context().get_padding(Gtk.StateFlags.NORMAL)
+        janela = t.get_window()
+        if not t.get_has_window():
+            janela = next(w for w in janela.get_children()
+                          if w.get_width() == t.get_allocated_width()
+                          and w.get_height() == t.get_allocated_height())
+
+        def mouse(tipo, x, y, botao=1):
+            evento = Gdk.Event.new(tipo)
+            evento.window = janela
+            evento.set_device(t.get_display().get_default_seat().get_pointer())
+            evento.x = margem.left + (x + .1) * t.get_char_width()
+            evento.y = margem.top + (y + .5) * t.get_char_height()
+            if tipo != Gdk.EventType.MOTION_NOTIFY:
+                evento.button = botao
+            if tipo != Gdk.EventType.BUTTON_PRESS:
+                evento.state = Gdk.ModifierType.BUTTON1_MASK
+            t.event(evento)
+
+        mouse(Gdk.EventType.BUTTON_PRESS, 4, linha-2)
+        mouse(Gdk.EventType.MOTION_NOTIFY, 18, linha-2)
+        mouse(Gdk.EventType.MOTION_NOTIFY, 32, linha-1)
+        mouse(Gdk.EventType.MOTION_NOTIFY, 13, linha)
+        mouse(Gdk.EventType.BUTTON_RELEASE, 13, linha)
+        with patch.object(Gtk.Clipboard, "get") as obter:
+            mouse(Gdk.EventType.BUTTON_PRESS, 6, linha, 3)
+            esperar()
+            menu = t.get_context_menu()
+            assert menu.get_visible() and menu.get_children()[0].get_sensitive()
+            menu.get_children()[0].activate()
+            menu.popdown()
+            obter.return_value.set_text.assert_called_once_with(trecho + "\nsegunda linha", -1)
+        t.unselect_all()
+        t.feed_child(b"\x0c")
+        esperar()
     assert app.pagina().ficha.get_visible()
     atalho = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
     atalho.keyval = Gdk.KEY_I

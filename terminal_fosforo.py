@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 import os
-from math import pi
+from math import pi, cos
 import pwd
 import re
 import threading
@@ -27,6 +27,9 @@ import ficha
 def icone_menu(nome):
     """Traços na mesma grade de 24 unidades em todos os temas de ícones."""
     caminhos = {
+        "Hardware": "5 5 19 5 19 19 5 19 5 5;9 9 15 9 15 15 9 15 9 9;9 2 9 5;15 2 15 5;9 19 9 22;15 19 15 22;2 9 5 9;2 15 5 15;19 9 22 9;19 15 22 15",
+        "Segurança": "12 2 21 6 20 14 17 18 12 22 7 18 4 14 3 6 12 2;8 12 11 15 16 9",
+        "Registros": "5 3 19 3 19 21 5 21 5 3;8 8 16 8;8 12 16 12;8 16 13 16",
         "Terminal": "4 5 20 5 20 19 4 19 4 5;7 9 10 12 7 15;12 15 17 15",
         "Pacotes": "3 7 12 2 21 7 21 17 12 22 3 17 3 7 12 12 21 7;12 12 12 22;8 5 17 10",
         "Serviços": "3 7 7 7;11 7 21 7;3 17 13 17;17 17 21 17;7 5 11 5 11 9 7 9 7 5;13 15 17 15 17 19 13 19 13 15",
@@ -135,7 +138,10 @@ class Fosforo(Gtk.Window):
         self.lateral = estilo(caixa(True, 0), "lateral")
         raiz.add(self.lateral)
         nav = estilo(caixa(True, 4), "vidro")
-        self.lateral.pack_start(nav, True, True, 0)
+        rolagem = Gtk.ScrolledWindow()
+        rolagem.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        rolagem.add(nav)
+        self.lateral.pack_start(rolagem, True, True, 0)
         self.grupo_sistema = texto("SISTEMA", "grupo")
         self.rotulos = []
         self.paginas = Gtk.Stack(transition_type=Gtk.StackTransitionType.NONE,
@@ -448,6 +454,7 @@ class Fosforo(Gtk.Window):
         self.interruptor(col, "Reduzir espaço entre itens do menu", "densa")
         self.interruptor(col, "Mostrar barra de estado", "estado")
         self.interruptor(col, "Mostrar resumo na primeira aba", "ficha")
+        self.animar_cursor = self.interruptor(col, "Pulsação suave do cursor", "animar_cursor")
         atalhos = Gtk.Expander(label="Atalhos do terminal")
         col.add(atalhos)
         ajuda = texto("F11 volta aos menus. Os atalhos funcionam nos dois modos.\n"
@@ -560,6 +567,9 @@ class Fosforo(Gtk.Window):
             self.adaptar()
         if chave == "tamanho_retrato":
             self.atualizar_fichas()
+        if chave == "animar_cursor":
+            for term in self.terminais:
+                self.sincronizar_cursor(term)
         if chave == "faixa":
             for term in self.terminais:
                 term.queue_draw()
@@ -623,9 +633,35 @@ class Fosforo(Gtk.Window):
         destaque = rgba(tema.destaque(self.cor))
         term.set_colors(rgba(tema.TEXTO_TERMINAL), fundo,
                         [rgba(valor) for valor in tema.paleta_ansi(self.cor)])
+        term.set_color_highlight(destaque)
+        term.set_color_highlight_foreground(fundo)
+        term.cor_cursor = destaque
         term.set_color_cursor(destaque)
         term.set_color_cursor_foreground(fundo)
         term.queue_draw()
+
+    def sincronizar_cursor(self, term, *_):
+        if term.pulso:
+            GLib.source_remove(term.pulso)
+            term.pulso = None
+        term.set_color_cursor(term.cor_cursor)
+        if (not self.opcoes["animar_cursor"] or not term.has_focus() or not term.get_mapped()
+                or not term.get_settings().get_property("gtk-enable-animations")):
+            return
+        inicio = GLib.get_monotonic_time()
+
+        def pulsar():
+            if not term.has_focus() or not term.get_mapped():
+                term.pulso = None
+                term.set_color_cursor(term.cor_cursor)
+                return GLib.SOURCE_REMOVE
+            fase = (GLib.get_monotonic_time() - inicio) / 2_400_000
+            brilho = .85 + .15 * cos(2 * pi * fase)
+            cor = term.cor_cursor
+            term.set_color_cursor(Gdk.RGBA(cor.red * brilho, cor.green * brilho, cor.blue * brilho, 1))
+            return GLib.SOURCE_CONTINUE
+
+        term.pulso = GLib.timeout_add(50, pulsar)
 
     def limites_comando(self, term):
         """Linhas físicas do comando em edição, em coordenadas do histórico."""
@@ -800,9 +836,11 @@ class Fosforo(Gtk.Window):
             scroll.set_visible(not geral)
             valor = entrada.get_text().strip()
             operacao = chave in ("Instalar", "Remover", "Atualizar")
-            campo = chave in ("Dependências", "SMART") or operacao
+            campos = {"Dependências": "Nome do pacote", "SMART": "Disco (exemplo /dev/sda)",
+                      "Permissões de um caminho": "Arquivo ou pasta (exemplo ~/Documentos)"}
+            campo = chave in campos or operacao
             consultar.set_label(chave if operacao else "Consultar")
-            label.set_text("Nome do pacote" if chave != "SMART" else "Disco (exemplo /dev/sda)")
+            label.set_text(campos.get(chave, "Nome do pacote"))
             entrada.get_accessible().set_name(label.get_text())
             for w in (label, entrada):
                 w.set_visible(campo)
@@ -847,6 +885,11 @@ class Fosforo(Gtk.Window):
         self.caminho = texto("", "meta")
         self.caminho.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
         barra.add(botao("Resumo do sistema · Ctrl Shift I", self.alternar_ficha, "dialog-information"))
+        self.botao_copiar = botao("Copiar seleção · Ctrl+Shift+C ou Ctrl+Insert",
+                                  lambda: self.copiar(self.pagina().ativo), "edit-copy")
+        self.botao_copiar.set_focus_on_click(False)
+        self.botao_copiar.set_sensitive(False)
+        barra.add(self.botao_copiar)
         barra.add(botao("Pesquisar · Ctrl Shift F", self.pesquisar, "edit-find"))
         barra.add(botao("Dividir à direita · Ctrl+Shift+→", lambda: self.dividir(False), "view-dual"))
         barra.add(botao("Dividir abaixo · Ctrl+Shift+↓", lambda: self.dividir(True), "go-bottom"))
@@ -891,6 +934,48 @@ class Fosforo(Gtk.Window):
             self.pagina().ativo.grab_focus()
             self.status()
 
+    def atualizar_copia(self, term):
+        if self.pagina() and self.pagina().ativo == term:
+            self.botao_copiar.set_sensitive(term.get_has_selection())
+
+    def copiar(self, term):
+        if not term.get_has_selection():
+            self.estado.set_text("Selecione um trecho para copiar")
+            return
+        if hasattr(term, "get_text_selected"):
+            trecho = term.get_text_selected(Vte.Format.TEXT)
+            if not trecho:
+                return
+            # A área de transferência permanece válida mesmo se o painel fechar.
+            clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+            clipboard.set_text(trecho, -1)
+            clipboard.set_can_store(None)
+        else:
+            term.copy_clipboard_format(Vte.Format.TEXT)
+        self.estado.set_text("Seleção copiada")
+
+    def menu_terminal(self, term):
+        menu = Gtk.Menu()
+        copiar = Gtk.MenuItem(label="Copiar seleção    Ctrl+Shift+C")
+        copiar.connect("activate", lambda *_: self.copiar(term))
+        menu.append(copiar)
+        colar = Gtk.MenuItem(label="Colar    Ctrl+Shift+V")
+        colar.connect("activate", lambda *_: term.paste_clipboard())
+        menu.append(colar)
+        menu.connect("show", lambda *_: copiar.set_sensitive(term.get_has_selection()))
+        menu.show_all()
+        menu.hide()
+        if hasattr(term, "set_context_menu"):
+            term.set_context_menu(menu)
+        else:
+            def abrir_menu(_, evento):
+                if evento.button != 3 or not (term.get_has_selection() or
+                                               evento.state & Gdk.ModifierType.SHIFT_MASK):
+                    return False
+                menu.popup_at_pointer(evento)
+                return True
+            term.connect("button-press-event", abrir_menu)
+
     def status(self, *_):
         if not self.pagina():
             return
@@ -901,6 +986,7 @@ class Fosforo(Gtk.Window):
             local = os.readlink(f"/proc/{term.pid}/cwd")
         except OSError:
             local = str(Path.home())
+        self.atualizar_copia(term)
         self.caminho.set_text(local)
         self.shell_atual.set_text(self.nome_aba(term.comando))
         self.estado.set_text(f"UTF-8    {term.get_column_count()} × {term.get_row_count()}")
@@ -943,6 +1029,12 @@ class Fosforo(Gtk.Window):
                 term.erro = str(erro)
             self.status()
 
+        term.pulso = None
+        term.connect("notify::has-focus", self.sincronizar_cursor)
+        term.connect("map", self.sincronizar_cursor)
+        term.connect("unmap", self.sincronizar_cursor)
+        self.menu_terminal(term)
+        term.connect("selection-changed", self.atualizar_copia)
         term.connect("focus-in-event", foco)
         term.connect("contents-changed", self.status)
         term.connect("contents-changed", lambda t: t.queue_draw())
@@ -1064,6 +1156,12 @@ class Fosforo(Gtk.Window):
             if not achou:
                 self.estado.set_text("⚠ Nenhuma ocorrência")
 
+    def alternar_painel(self):
+        pagina = self.pagina()
+        paineis = [term for term, pai in self.terminais.items() if pai == pagina]
+        pagina.ativo = paineis[(paineis.index(pagina.ativo) + 1) % len(paineis)]
+        self.focar()
+
     def tecla(self, _, evento):
         if evento.keyval == Gdk.KEY_F11 and not evento.state & Gtk.accelerator_get_default_mod_mask():
             self.alternar_foco()
@@ -1079,6 +1177,10 @@ class Fosforo(Gtk.Window):
             self.abas.set_current_page((atual + passo) % self.abas.get_n_pages())
             self.focar()
             return True
+        if (estado == ctrl and evento.keyval in (Gdk.KEY_Insert, Gdk.KEY_KP_Insert)
+                and isinstance(self.get_focus(), Vte.Terminal)):
+            self.copiar(self.get_focus())
+            return True
         if estado != mods:
             return False
         key = (Gdk.keyval_name(evento.keyval) or "").lower()
@@ -1088,12 +1190,11 @@ class Fosforo(Gtk.Window):
         if self.paginas.get_visible_child_name() != "Terminal":
             return False
         t = self.pagina().ativo
-        paineis = [w for w,p in self.terminais.items() if p == self.pagina()]
         acoes = {"i": self.alternar_ficha, "f": self.pesquisar, "w": self.fechar,
                  "d": lambda: self.dividir(False), "right": lambda: self.dividir(False),
                  "down": lambda: self.dividir(True),
-                 "c": lambda: t.copy_clipboard_format(Vte.Format.TEXT), "v": t.paste_clipboard,
-                 "p": paineis[(paineis.index(t)+1)%len(paineis)].grab_focus}
+                 "c": lambda: self.copiar(t), "v": t.paste_clipboard,
+                 "p": self.alternar_painel}
         if key in acoes:
             acoes[key]()
             return True

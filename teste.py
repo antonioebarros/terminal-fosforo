@@ -110,6 +110,44 @@ class Resumos(unittest.TestCase):
         self.assertEqual([i.descricao for i in itens], ["192.0.2.1"])
 
 
+class ConsultasLocais(unittest.TestCase):
+    def test_sensores(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = Path(tmp)/"hwmon0"
+            pasta.mkdir()
+            (pasta/"name").write_text("coretemp")
+            (pasta/"temp1_input").write_text("47500")
+            (pasta/"temp1_label").write_text("Core 1")
+            (pasta/"temp2_input").write_text("erro")
+            itens = list(resumo.sensores(Path(tmp)))
+            self.assertEqual(len(itens), 1)
+            self.assertIn("Núcleo 1", itens[0].nome)
+            self.assertEqual(itens[0].descricao, "47,5 °C")
+
+    @patch("resumo.ler")
+    def test_registros(self, ler):
+        ler.return_value = [
+            '{"__REALTIME_TIMESTAMP":"2000000","MESSAGE":"olá","PRIORITY":"6"}',
+            '{"__REALTIME_TIMESTAMP":"1000000","MESSAGE":[42],"PRIORITY":"3"}']
+        itens, _ = resumo.consultar("Registros")
+        self.assertEqual([i.estado for i in itens], ["Informação", "Erro"])
+        self.assertIn("binária", itens[1].descricao)
+
+    @patch("resumo.ler")
+    def test_firewall(self, ler):
+        ler.side_effect = [["Id=ufw.service", "LoadState=loaded", "ActiveState=inactive"],
+                           ["grupo"], ["usuário"]]
+        itens, _ = resumo.consultar("Segurança")
+        self.assertEqual(itens[0].descricao, "Serviço inativo")
+
+    @patch("sistema.subprocess.run")
+    def test_permissoes(self, executar):
+        executar.return_value.returncode = 0
+        executar.return_value.stdout = "ok"
+        sistema.consultar("Segurança", "Permissões de um caminho", "um arquivo")
+        self.assertEqual(executar.call_args.args[0], ["stat", "-L", "--", str(Path.home()/"um arquivo")])
+
+
 class VolumeDados(unittest.TestCase):
     def setUp(self):
         self.bruto = Path("/dev/exemplo")

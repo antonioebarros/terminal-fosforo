@@ -12,7 +12,7 @@ gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GdkPixbuf
 
 NOME = "terminal-fosforo"
-VERSAO = "0.1.0"
+VERSAO = "0.2.0"
 PASTA = Path(__file__).resolve().parent
 RAIZ = PASTA.parent
 DIST = RAIZ / "dist"
@@ -62,7 +62,7 @@ Priority: optional
 Maintainer: antonioebarros <antonioeduardo.ebarros@proton.me>
 Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, python3-pil, gir1.2-gtk-3.0, gir1.2-vte-2.91, librsvg2-common, bash, util-linux, iproute2, apt
 Recommends: sudo
-Suggests: podman, cryptsetup-bin, psmisc, smartmontools, network-manager
+Suggests: pciutils, usbutils, kmod, podman, cryptsetup-bin, psmisc, smartmontools, network-manager
 Description: Emulador de terminal GTK com painéis e consultas do sistema
  Terminal Fósforo oferece abas, temas, divisão de painéis e informações do sistema.
 """)

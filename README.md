@@ -6,8 +6,8 @@ Aplicativo Linux em Python 3, GTK 3 e VTE 2.91.
 
 Na pasta que contém o pacote, escolha o comando da sua distribuição.
 
-- Debian 13 — `sudo apt install ./terminal-fosforo_0.1.0-1_all.deb`
-- Fedora com DNF — `sudo dnf install ./terminal-fosforo-0.1.0-1.noarch.rpm`
+- Debian 13 — `sudo apt install ./terminal-fosforo_0.2.0-1_all.deb`
+- Fedora com DNF — `sudo dnf install ./terminal-fosforo-0.2.0-1.noarch.rpm`
 
 Abra **Terminal Fósforo** pelo menu de aplicativos ou com `terminal-fosforo`. Os pacotes não incluem configurações, imagens pessoais ou perfis de discos. A seção Pacotes usa APT no Debian e DNF no Fedora. Os recursos de disco dependem de utilitários e permissões locais.
 
@@ -40,14 +40,17 @@ No Bash, o arquivo local `prompt.bash` carrega `~/.bashrc` e define o prompt des
 | Ctrl + Shift + P | Alternar painel |
 | Ctrl + Shift + W | Fechar painel |
 | Ctrl + Shift + F | Abrir ou fechar pesquisa |
-| Ctrl + Shift + C / V | Copiar ou colar |
+| Ctrl + Shift + C ou Ctrl + Insert | Copiar seleção |
+| Ctrl + Shift + V | Colar |
+
+Para copiar parte de um comando ou da saída, arraste sobre o trecho e use o botão de cópia na barra ou o menu do botão direito. Em programas que capturam o mouse, segure **Shift** durante o arraste. A cópia mantém as quebras de linha digitadas e junta as linhas quebradas apenas pela largura do painel. **Ctrl + C** continua disponível para interromper comandos.
 
 Os atalhos funcionam nos modos Padrão e Foco. A navegação entre abas é circular e preserva o painel ativo de cada aba. O botão de menu alterna entre a barra lateral expandida e a compacta. Abaixo de 850 px, a barra usa ícones e o botão permite ocultá-la. As preferências ficam em `$XDG_CONFIG_HOME/terminal-fosforo/aparencia.json` ou `~/.config/terminal-fosforo/aparencia.json`.
 ### Aparência
 
 Clique no ícone de paleta no canto inferior esquerdo. A prévia acompanha os ajustes e as preferências são salvas automaticamente.
 
-- **Geral** permite configurar a abertura em modo Foco, o menu compacto, a densidade, o rodapé e a exibição inicial do resumo.
+- **Geral** permite configurar a abertura em modo Foco, o menu compacto, a densidade, o rodapé, a pulsação suave do cursor e a exibição inicial do resumo. A animação é limitada ao painel com foco e respeita a preferência de animações do GTK.
 - **Cores** oferece sete paletas e uma cor personalizada com verificação de contraste. O brilho ambiente e a iluminação do comando são independentes. Na primeira abertura após a atualização, ambos herdam o brilho anterior.
 - **Tipografia** reúne a família, o peso e o tamanho da fonte.
 - **Fundo** controla a imagem, sua visibilidade, a transparência da janela e o vidro fosco.
@@ -75,7 +78,7 @@ Em **Aparência → Geral → Ao iniciar**, escolha Padrão ou Foco. F11 oculta 
 
 ### Consultas do sistema
 
-Pacotes, Serviços, Contêineres, Armazenamento e Rede abrem em **Visão geral**. Clique em **Consultar** para atualizar os dados. A busca ignora acentos e percorre todas as páginas, inclusive os detalhes técnicos. Filtre por tipo ou estado e clique numa linha para expandi-la. A lista mostra até 25 itens por página.
+Pacotes, Serviços, Contêineres, Armazenamento, Rede, Hardware, Segurança e Registros abrem em **Visão geral**. Clique em **Consultar** para atualizar os dados. A busca ignora acentos e percorre todas as páginas, inclusive os detalhes técnicos. Filtre por tipo ou estado e clique numa linha para expandi-la. A lista mostra até 25 itens por página.
 
 Em Armazenamento, as barras mostram a fração usada de cada sistema de arquivos com dados disponíveis. Discos físicos e volumes podem representar o mesmo espaço. Em Rede, o estado indica a conexão da interface local. O aplicativo não testa o acesso à internet.
 
@@ -92,6 +95,12 @@ Execute `python3 teste.py` para testar preferências, argumentos do APT e contra
 ![Terminal](docs/fosforo-terminal.png)
 
 ![Aparência](docs/fosforo-estreita.png)
+
+### Hardware, Segurança e Registros
+
+- **Hardware** mostra leituras de temperatura, rotação e tensão disponíveis em hwmon. Clique em **Consultar** para atualizar. Para informações PCI, USB e módulos, use os pacotes opcionais pciutils, usbutils e kmod.
+- **Segurança** reúne o estado dos serviços de firewall, grupos e permissões da sessão. Em **Permissões de um caminho**, use um caminho absoluto ou relativo à sua pasta pessoal. O estado de um serviço não comprova quais regras estão em vigor. Consultas restritas não pedem sudo nem alteram o sistema.
+- **Registros** mostra até 200 eventos da inicialização atual em ordem decrescente, com pesquisa e filtro por gravidade. O menu oferece eventos do kernel, sessão do usuário, inicialização anterior e logs tradicionais presentes em /var/log. O acesso depende das permissões do usuário.
 
 ### Disco LUKS dados
 

@@ -1,5 +1,7 @@
 """Consultas de leitura para as listas gráficas do Fósforo."""
 import json
+import stat
+from datetime import datetime
 import os
 import shutil
 import volume
@@ -196,7 +198,122 @@ def rede(avisos):
                    " · ".join([nome, *ips]))
 
 
-COLETORES = {"Armazenamento": armazenamento, "Pacotes": pacotes, "Serviços": servicos,
+def sensores(raiz):
+    unidades = {"temp": (1000, "°C"), "fan": (1, "RPM"), "in": (1000, "V")}
+    for pasta in sorted(raiz.glob("hwmon*")):
+        try:
+            chip = (pasta / "name").read_text().strip()
+        except OSError:
+            continue
+        for arquivo in sorted(pasta.glob("*_input")):
+            chave = arquivo.name.removesuffix("_input")
+            tipo = chave.rstrip("0123456789")
+            if tipo not in unidades:
+                continue
+            divisor, unidade = unidades[tipo]
+            try:
+                valor = int(arquivo.read_text()) / divisor
+            except (ValueError, OSError):
+                continue
+            try:
+                nome = (pasta / (chave + "_label")).read_text().strip()
+            except OSError:
+                nome = chave
+            leitura = f"{valor:g}".replace(".", ",")
+            titulo = f"{chip} · {nome}"
+            if chip == "coretemp":
+                titulo = "Processador · " + nome.replace("Core ", "Núcleo ").replace("Package id ", "Conjunto ")
+            elif chip == "acpitz":
+                titulo = "Zona térmica ACPI · " + nome.replace("temp", "Sensor ")
+            yield Item(titulo, "Sensor", f"{leitura} {unidade}", f"{chip} · {nome}\n{arquivo}")
+
+
+def hardware(avisos):
+    medidas = list(sensores(Path("/sys/class/hwmon")))
+    if not medidas:
+        avisos.append("Nenhum sensor disponível para leitura.")
+    yield from medidas
+    try:
+        linhas = ler("lspci", "-vmmk")
+    except ValueError:
+        avisos.append("Dispositivos PCI indisponíveis. Confira o pacote pciutils.")
+        linhas = []
+    for grupo in "\n".join(linhas).split("\n\n"):
+        dados = dict(linha.split(":\t", 1) for linha in grupo.splitlines() if ":\t" in linha)
+        if not dados:
+            continue
+        driver = dados.get("Driver", "não informado")
+        yield Item(dados.get("Device", dados.get("Slot", "Dispositivo")), "PCI",
+                   f'{dados.get("Vendor", "Fabricante desconhecido")} · Driver: {driver}', grupo)
+    try:
+        for linha in ler("lsusb"):
+            endereco, _, produto = linha.partition(" ID ")
+            identificador, _, nome = produto.partition(" ")
+            yield Item(nome or identificador or linha, "USB", endereco, linha)
+    except ValueError:
+        avisos.append("Dispositivos USB indisponíveis. Confira o pacote usbutils.")
+
+
+def seguranca(avisos):
+    estados = {"active": "Serviço ativo", "inactive": "Serviço inativo", "failed": "Falha no serviço"}
+    try:
+        linhas = ler("systemctl", "show", "--property=Id,LoadState,ActiveState",
+                     "ufw.service", "firewalld.service", "nftables.service", "--no-pager")
+    except ValueError:
+        linhas = []
+    encontrados = 0
+    for bloco in "\n".join(linhas).split("\n\n"):
+        dados = dict(linha.split("=", 1) for linha in bloco.splitlines() if "=" in linha)
+        if not dados.get("Id") or dados.get("LoadState") == "not-found":
+            continue
+        encontrados += 1
+        estado = estados.get(dados.get("ActiveState"), "Estado indisponível")
+        yield Item(dados["Id"].removesuffix(".service"), "Firewall", estado, bloco)
+    if not encontrados:
+        yield Item("Firewall", "Firewall", "Estado dos serviços indisponível",
+                   "Não foi possível identificar UFW, firewalld ou nftables pelo systemd.")
+    avisos.append("O estado dos serviços não confirma quais regras estão em vigor.")
+    grupos = ler("id", "-Gn")
+    yield Item("Grupos da sessão", "Permissões", " ".join(grupos), "\n".join(ler("id")))
+    for nome in ("", ".ssh", ".config", ".local"):
+        caminho = Path.home() / nome
+        try:
+            dados = caminho.stat()
+        except OSError:
+            continue
+        modo = stat.filemode(dados.st_mode)
+        acessos = ["leitura", "gravação", "entrada"]
+        descricao = ", ".join(t for t, bit in zip(acessos, (os.R_OK, os.W_OK, os.X_OK))
+                              if os.access(caminho, bit))
+        yield Item(nome or "Pasta pessoal", "Permissões", descricao or "Sem acesso",
+                   f"{caminho}\n{modo} · {stat.S_IMODE(dados.st_mode):04o} · "
+                   f"UID {dados.st_uid} · GID {dados.st_gid}")
+
+
+def registros(avisos):
+    prioridades = {"0": "Emergência", "1": "Alerta", "2": "Crítico", "3": "Erro",
+                   "4": "Aviso", "5": "Notificação", "6": "Informação", "7": "Depuração"}
+    linhas = ler("journalctl", "-b", "-r", "-n", "200", "--no-pager", "-o", "json",
+                 "--output-fields=MESSAGE,PRIORITY,_SYSTEMD_UNIT,SYSLOG_IDENTIFIER,_COMM")
+    avisos.append("Inicialização atual · até 200 eventos visíveis para seu usuário, do mais recente ao mais antigo.")
+    for linha in linhas:
+        if not linha.startswith("{"):
+            continue
+        dados = json.loads(linha)
+        origem = dados.get("_SYSTEMD_UNIT") or dados.get("SYSLOG_IDENTIFIER") or dados.get("_COMM") or "Sistema"
+        msg = dados.get("MESSAGE")
+        if not isinstance(msg, str):
+            msg = "Mensagem binária ou indisponível."
+        msg = msg.replace("\x00", "�")
+        instante = datetime.fromtimestamp(int(dados["__REALTIME_TIMESTAMP"]) / 1_000_000)
+        nivel = prioridades.get(str(dados.get("PRIORITY")), "Outro")
+        trecho = " ".join(msg.split())
+        yield Item(f"{instante:%H:%M:%S}  ·  {origem}", nivel,
+                   trecho[:155] + ("…" if len(trecho) > 155 else ""), f"{instante:%d/%m/%Y %H:%M:%S}\n{msg}")
+
+
+COLETORES = {"Hardware": hardware, "Segurança": seguranca, "Registros": registros,
+             "Armazenamento": armazenamento, "Pacotes": pacotes, "Serviços": servicos,
              "Contêineres": conteineres, "Rede": rede}
 
 
@@ -205,7 +322,7 @@ def consultar(nome):
     itens = list(COLETORES[nome](avisos))
     if nome == "Armazenamento":
         itens.sort(key=lambda i: (i.uso is None, i.nome != "Sistema"))
-    else:
+    elif nome in ("Pacotes", "Serviços"):
         itens.sort(key=lambda i: i.estado not in ("Falha", "Atualização disponível"))
     contagem = Counter(i.estado for i in itens)
     if nome == "Pacotes":

@@ -7,6 +7,7 @@ BuildArch: noarch
 Requires: python3 >= 3.10
 Requires: python3-gobject, python3-cairo, python3-pillow, gtk3, vte291
 Requires: bash, librsvg2, dnf, rpm, util-linux, iproute
+Suggests: pciutils, usbutils, kmod
 AutoReqProv: no
 
 %description

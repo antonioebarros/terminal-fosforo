@@ -41,7 +41,7 @@ def paleta_ansi(cor):
 
 PADRAO = dict(cor="Menta", brilho=50, transparencia=0, vidro=False,
               intensidade=50, imagem="", foco=False, fonte="Monospace 11",
-              compacta=False, densa=False, estado=True, faixa=50, opacidade=28,
+              animar_cursor=True, compacta=False, densa=False, estado=True, faixa=50, opacidade=28,
               tamanho_retrato=60, ficha=True, retrato="", campos="Sistema,Kernel,Shell,Processador,Memória,Ligado")
 
 
