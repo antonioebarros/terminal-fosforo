@@ -12,7 +12,7 @@ gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GdkPixbuf
 
 NOME = "terminal-fosforo"
-VERSAO = "0.2.1"
+VERSAO = "0.2.2"
 PASTA = Path(__file__).resolve().parent
 RAIZ = PASTA.parent
 DIST = RAIZ / "dist"
@@ -46,7 +46,11 @@ def montar(arvore):
     for tamanho in (16, 24, 32, 48, 64, 128, 256, 512):
         png = icones / f"{tamanho}x{tamanho}/apps" / (NOME + ".png")
         png.parent.mkdir(parents=True)
-        imagem = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(RAIZ / svg), tamanho, tamanho, True)
+        origem = RAIZ / svg
+        if tamanho in (16, 24):
+            origem = RAIZ / "design/icones" / f"grafite-{tamanho}.svg"
+            copiar(origem, app / "design/icones" / origem.name)
+        imagem = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(origem), tamanho, tamanho, True)
         imagem.savev(str(png), "png", [], [])
     copiar(png, DIST / png.name)
 

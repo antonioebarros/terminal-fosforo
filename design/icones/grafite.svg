@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
+  <title>Fósforo · Grafite</title>
+  <defs>
+    <linearGradient id="caixa" x2="0" y2="1">
+      <stop stop-color="#34363b"/><stop offset="1" stop-color="#151619"/>
+    </linearGradient>
+    <linearGradient id="fio" x2="0" y2="1">
+      <stop stop-color="#898d94"/><stop offset="1" stop-color="#484a50"/>
+    </linearGradient>
+    <linearGradient id="prata" x2="0" y2="1">
+      <stop stop-color="#fcfdff"/><stop offset="1" stop-color="#c1c6ce"/>
+    </linearGradient>
+  </defs>
+  <rect x="5" y="5" width="118" height="118" rx="29" fill="url(#caixa)" stroke="url(#fio)" stroke-width="2"/>
+  <path d="M29 40 53 64 29 88" fill="none" stroke="#f3f4f6" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M56 93V82H66V72H76V60H86V72H96V82H106V93Z" fill="url(#prata)"/>
+</svg>

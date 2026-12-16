@@ -13,7 +13,7 @@ GLib.set_prgname("terminal-fosforo")
 GLib.set_application_name("Terminal Fósforo")
 gi.require_version("Gtk", "3.0")
 gi.require_version("Vte", "2.91")
-from gi.repository import Gtk, Gdk, Pango, Vte
+from gi.repository import Gtk, Gdk, GdkPixbuf, Pango, Vte
 from PIL import Image
 from fundo import Fundo
 import resumo
@@ -104,7 +104,12 @@ class Fosforo(Gtk.Window):
         icone = Path(__file__).resolve().with_name("terminal-fosforo.svg")
         if icone.is_file():
             try:
-                self.set_icon_from_file(str(icone))
+                icones = [GdkPixbuf.Pixbuf.new_from_file(str(icone))]
+                for tamanho in (16, 24):
+                    pequeno = icone.parent / "design/icones" / f"grafite-{tamanho}.svg"
+                    if pequeno.is_file():
+                        icones.append(GdkPixbuf.Pixbuf.new_from_file(str(pequeno)))
+                self.set_icon_list(icones)
             except GLib.Error:
                 self.set_icon_name("utilities-terminal")
         self.set_default_size(1120, 720)
@@ -624,6 +629,7 @@ class Fosforo(Gtk.Window):
         for w in (self.get_titlebar(), self.barra):
             w.set_visible(not self.em_foco)
         self.abas.set_show_tabs(not self.em_foco)
+        self.arraste.set_visible(self.em_foco)
         self.adaptar()
         self.focar()
 
@@ -930,6 +936,16 @@ class Fosforo(Gtk.Window):
         opcoes.connect("changed", atualizar)
         return area
 
+    def cursor_arraste(self, faixa):
+        cursor = Gdk.Cursor.new_from_name(faixa.get_display(), "move")
+        faixa.get_parent_window().set_cursor(cursor)
+
+    def mover_janela(self, _, evento):
+        if not self.em_foco or evento.button != 1 or evento.type != Gdk.EventType.BUTTON_PRESS:
+            return False
+        self.begin_move_drag(evento.button, int(evento.x_root), int(evento.y_root), evento.time)
+        return True
+
     def console(self):
         col = caixa(True, 0)
         self.barra = barra = caixa(espaco=0)
@@ -965,7 +981,16 @@ class Fosforo(Gtk.Window):
         nova.show_all()
         barra.show_all()
         self.abas.connect("switch-page", lambda *_: GLib.idle_add(self.focar))
-        col.pack_start(self.abas, True, True, 0)
+        # A sobreposição ocupa só a margem superior já existente (16 px).
+        camada = Gtk.Overlay()
+        camada.add(self.abas)
+        self.arraste = Gtk.EventBox(visible_window=False, valign=Gtk.Align.START)
+        self.arraste.set_size_request(-1, 12)
+        self.arraste.set_no_show_all(True)
+        self.arraste.connect("button-press-event", self.mover_janela)
+        self.arraste.connect("realize", self.cursor_arraste)
+        camada.add_overlay(self.arraste)
+        col.pack_start(camada, True, True, 0)
         self.estado = texto("", "meta")
         self.rodape = estilo(caixa(espaco=16), "rodape")
         self.rodape.add(texto("●", "luz"))

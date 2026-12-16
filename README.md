@@ -6,14 +6,14 @@ Aplicativo Linux em Python 3, GTK 3 e VTE 2.91.
 
 Na pasta que contém o pacote, escolha o comando da sua distribuição.
 
-- Debian 13 — `sudo apt install ./terminal-fosforo_0.2.1-1_all.deb`
-- Fedora com DNF — `sudo dnf install ./terminal-fosforo-0.2.1-1.noarch.rpm`
+- Debian 13 — `sudo apt install ./terminal-fosforo_0.2.2-1_all.deb`
+- Fedora com DNF — `sudo dnf install ./terminal-fosforo-0.2.2-1.noarch.rpm`
 
 Abra **Terminal Fósforo** pelo menu de aplicativos ou com `terminal-fosforo`. Os pacotes não incluem configurações, imagens pessoais ou perfis de discos. A seção Pacotes usa APT no Debian e DNF no Fedora. Os recursos de disco dependem de utilitários e permissões locais.
 
 ## Gerar pacotes
 
-No Debian, instale `dpkg-dev rpm desktop-file-utils python3-gi gir1.2-gdkpixbuf-2.0 librsvg2-common`. Execute `python3 empacotamento/gerar.py` para criar os dois formatos em `dist/`. Os argumentos opcionais `deb` e `rpm` limitam a saída a um formato. O ícone vetorial é rasterizado durante a compilação.
+No Debian, instale `dpkg-dev rpm desktop-file-utils python3-gi gir1.2-gdkpixbuf-2.0 librsvg2-common`. Execute `python3 empacotamento/gerar.py` para criar os dois formatos em `dist/`. Os argumentos opcionais `deb` e `rpm` limitam a saída a um formato. O ícone Grafite usa desenhos próprios em 16 e 24 px e permanece neutro em todas as paletas.
 
 ## Execução pelo código-fonte
 
@@ -44,6 +44,8 @@ No Bash, o arquivo local `prompt.bash` carrega `~/.bashrc` e define o prompt des
 | Ctrl + Shift + V | Colar |
 
 Para copiar parte de um comando ou da saída, arraste sobre o trecho e use o botão de cópia na barra ou o menu do botão direito. Em programas que capturam o mouse, segure **Shift** durante o arraste. A cópia mantém as quebras de linha digitadas e junta as linhas quebradas apenas pela largura do painel. **Ctrl + C** continua disponível para interromper comandos.
+
+No modo Foco, arraste com o botão esquerdo nos 12 pixels superiores da área do terminal para mover a janela. O ponteiro muda para indicar a faixa invisível.
 
 Os atalhos funcionam nos modos Padrão e Foco. A navegação entre abas é circular e preserva o painel ativo de cada aba. O botão de menu alterna entre a barra lateral expandida e a compacta. Abaixo de 850 px, a barra usa ícones e o botão permite ocultá-la. As preferências ficam em `$XDG_CONFIG_HOME/terminal-fosforo/aparencia.json` ou `~/.config/terminal-fosforo/aparencia.json`.
 ### Aparência

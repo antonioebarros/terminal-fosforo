@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
+  <title>Fósforo · Sinal</title>
+  <path d="M16 32 47 64 16 96" fill="none" stroke="#1b1c20" stroke-width="24" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M16 32 47 64 16 96" fill="none" stroke="#f2f3f5" stroke-width="15" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M52 104V89H66V75H80V59H94V75H108V89H122V104Z" fill="#e0e3e8" stroke="#1b1c20" stroke-width="4" stroke-linejoin="round" paint-order="stroke fill"/>
+</svg>

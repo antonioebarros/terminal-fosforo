@@ -1,23 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
-  <title>Terminal Fósforo</title>
+  <title>Fósforo · Grafite</title>
   <defs>
-    <linearGradient id="aro" x2="0" y2="1">
-      <stop stop-color="#696568"/><stop offset=".5" stop-color="#353338"/><stop offset="1" stop-color="#18191d"/>
+    <linearGradient id="caixa" x2="0" y2="1">
+      <stop stop-color="#34363b"/><stop offset="1" stop-color="#151619"/>
     </linearGradient>
-    <linearGradient id="vidro" x2=".35" y2="1">
-      <stop stop-color="#333235"/><stop offset=".7" stop-color="#18191c"/><stop offset="1" stop-color="#111215"/>
+    <linearGradient id="fio" x2="0" y2="1">
+      <stop stop-color="#898d94"/><stop offset="1" stop-color="#484a50"/>
     </linearGradient>
-    <linearGradient id="luz" x2="0" y2="1">
-      <stop stop-color="#ffdfb8"/><stop offset="1" stop-color="#ffab77"/>
+    <linearGradient id="prata" x2="0" y2="1">
+      <stop stop-color="#fcfdff"/><stop offset="1" stop-color="#c1c6ce"/>
     </linearGradient>
-    <radialGradient id="halo">
-      <stop stop-color="#ff955e" stop-opacity=".24"/><stop offset="1" stop-color="#ff9050" stop-opacity="0"/>
-    </radialGradient>
   </defs>
-  <rect x="5" y="10" width="118" height="114" rx="28" fill="#0b0b0e"/>
-  <rect x="5" y="4" width="118" height="116" rx="28" fill="url(#aro)"/>
-  <rect x="7" y="6" width="114" height="112" rx="26" fill="url(#vidro)"/>
-  <ellipse cx="78" cy="81" rx="43" ry="35" fill="url(#halo)"/>
-  <path d="M29 35 54 60 29 85" fill="none" stroke="#ffe7cf" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
-  <path fill="url(#luz)" d="M55 90v-9h10V70h10V56h10v14h10v11h10v9Z"/>
+  <rect x="5" y="5" width="118" height="118" rx="29" fill="url(#caixa)" stroke="url(#fio)" stroke-width="2"/>
+  <path d="M29 40 53 64 29 88" fill="none" stroke="#f3f4f6" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M56 93V82H66V72H76V60H86V72H96V82H106V93Z" fill="url(#prata)"/>
 </svg>

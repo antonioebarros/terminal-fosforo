@@ -243,6 +243,27 @@ with tempfile.TemporaryDirectory() as pasta:
     assert app.opcoes["intensidade"] == 65 and app.opcoes["transparencia"] == 20
     assert app.fundo.imagem and app.vidro.get_active()
     foco = foto("foco")
+    assert app.arraste.get_mapped() and app.arraste.get_allocated_height() == 12
+    assert app.arraste.translate_coordinates(app.abas, 0, 0) == (0, 0)
+    assert app.arraste.get_allocated_width() == app.abas.get_allocated_width()
+    clique = Gdk.Event.new(Gdk.EventType.BUTTON_PRESS)
+    clique.x_root, clique.y_root, clique.time = 310, 75, 123
+    with patch.object(app, "begin_move_drag") as mover:
+        clique.button = 3
+        assert not app.mover_janela(app.arraste, clique)
+        clique.button = 1
+        assert app.arraste.emit("button-press-event", clique)
+        mover.assert_called_once_with(1, 310, 75, 123)
+    def posicoes():
+        return [(w.translate_coordinates(app, 0, 0), w.get_allocated_width(), w.get_allocated_height())
+                for w in (app.pagina().ficha, app.pagina().ativo)]
+    antes = posicoes()
+    app.arraste.hide()
+    esperar()
+    assert posicoes() == antes
+    app.arraste.show()
+    esperar()
+    assert posicoes() == antes
     if app.composicao:
         app.transparencia.set_value(70)
         transparente = foto("transparente")
@@ -293,6 +314,7 @@ with tempfile.TemporaryDirectory() as pasta:
     tecla.state = Gdk.ModifierType(0)
     assert app.tecla(app, tecla)
     assert app.abas.get_show_tabs() and app.get_titlebar().get_visible()
+    assert not app.arraste.get_visible()
     assert app.lateral.get_visible() and not app.rotulos[0].get_visible()
     assert not app.rodape.get_visible()
     app.imagem("")

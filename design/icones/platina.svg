@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
+  <title>Fósforo · Platina</title>
+  <defs>
+    <linearGradient id="metal" x1=".25" y1="0" x2=".65" y2="1">
+      <stop stop-color="#f9fafb"/><stop offset=".58" stop-color="#d9dce1"/><stop offset="1" stop-color="#aeb3bb"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="7" width="116" height="116" rx="30" fill="#696d76"/>
+  <rect x="6" y="5" width="116" height="115" rx="30" fill="url(#metal)"/>
+  <path d="M29 39 53 63 29 87" fill="none" stroke="#202226" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M56 93V81H66V71H76V59H86V71H96V81H106V93Z" fill="#202226"/>
+</svg>

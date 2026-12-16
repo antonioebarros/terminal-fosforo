@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <title>Fósforo · Grafite 16</title>
+  <rect x=".5" y=".5" width="15" height="15" rx="3.5" fill="#202125" stroke="#62666c"/>
+  <path d="M3.75 4.5 7 7.75 3.75 11" fill="none" stroke="#fafafa" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M7 12v-1h1v-1h1V8h2v2h1v1h1v1Z" fill="#dce0e6"/>
+</svg>
