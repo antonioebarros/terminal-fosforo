@@ -1,0 +1,72 @@
+"""Consultas locais. Nenhuma entrada passa por um interpretador de comandos."""
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+CONSULTAS = {
+    "Pacotes": {
+        "Instalados": "dpkg-query -W",
+        "Atualizações": "apt list --upgradable",
+        "Repositórios": "apt-cache policy",
+        "Dependências": "apt-cache depends",
+    },
+    "Serviços": {
+        "Unidades": "systemctl list-units --all --type=service --no-pager",
+        "Falhas": "systemctl --failed --type=service --no-pager",
+        "Erros recentes": "journalctl -b -p err -n 100 --no-pager",
+    },
+    "Contêineres": {"Podman": "podman ps -a", "Docker": "docker ps -a"},
+    "Armazenamento": {
+        "Partições e LUKS": "lsblk -o NAME,TYPE,SIZE,FSTYPE,FSUSE%,MOUNTPOINTS",
+        "Uso": "df -hT",
+        "SMART": "smartctl -a",
+    },
+    "Rede": {
+        "Interfaces": "ip -brief address",
+        "DNS": "cat /etc/resolv.conf",
+        "Conexões": "ss -tun",
+        "Portas locais": "ss -ltun",
+        "Rotas": "ip route",
+        "Configuração": "nmcli device show",
+    },
+}
+if shutil.which("nix-channel"):
+    CONSULTAS["Pacotes"]["Canais Nix"] = "nix-channel --list"
+if shutil.which("brew"):
+    CONSULTAS["Pacotes"]["Fontes Homebrew"] = "brew tap"
+
+
+def pacote(nome):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9.+-]*[a-z0-9](?::[a-z0-9-]+)?", nome):
+        raise ValueError("Informe um nome de pacote, como curl.")
+    return nome
+
+
+def consultar(pagina, opcao, valor=""):
+    args = CONSULTAS[pagina][opcao].split()
+    if opcao == "Dependências":
+        args.append(pacote(valor))
+    if opcao == "SMART":
+        if not re.fullmatch(r"/dev/[a-zA-Z0-9_-]+", valor) or not Path(valor).is_block_device():
+            raise ValueError("Informe um disco existente, como /dev/sda.")
+        args.append(valor)
+    try:
+        resultado = subprocess.run(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT, text=True, errors="replace",
+                                   timeout=20, env=dict(os.environ, SYSTEMD_COLORS="0"))
+    except subprocess.TimeoutExpired:
+        return "⚠ A consulta excedeu 20 segundos. Tente novamente."
+    except OSError as erro:
+        return f"⚠ Verifique a disponibilidade de {args[0]}.\n{erro}"
+    saida = resultado.stdout.strip()
+    if resultado.returncode:
+        return f"⚠ {args[0]} retornou o código {resultado.returncode}.\n{saida}"
+    return saida or "Nenhum registro encontrado."
+
+
+def comando_apt(acao, nome):
+    argumentos = {"Instalar": ["install"], "Remover": ["remove"],
+                  "Atualizar": ["install", "--only-upgrade"]}
+    return ["/usr/bin/sudo", "/usr/bin/apt", *argumentos[acao], pacote(nome)]

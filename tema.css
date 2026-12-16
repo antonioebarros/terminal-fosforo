@@ -1,0 +1,43 @@
+@define-color destaque ACENTO;
+window, headerbar, dialog, menu, popover, .fundo { background:#1c1d20; color:#f5f3ed; }
+window { font: 15px system-ui; }
+headerbar { padding:8px 12px; border-bottom:1px solid alpha(white,.13); box-shadow:inset 0 1px alpha(white,.09); }
+decoration { border-radius:20px; }
+button, combobox button, entry {
+ background:#292a2d; color:#f5f3ed; border:1px solid alpha(white,.13);
+ border-radius:9px; padding:8px 12px; box-shadow:inset 0 1px alpha(white,.09);
+}
+entry, notebook, notebook stack, textview text, .leitura { background:#101113; color:#f5f3ed; }
+button:hover, menuitem:hover { background:#414246; }
+button:active { padding-top:9px; padding-bottom:7px; }
+button.principal {
+ background:linear-gradient(alpha(white,.2),transparent), @destaque;
+ color:#111315; font-weight:600; box-shadow:inset 0 -3px alpha(black,.14),0 2px 3px alpha(black,.45);
+}
+button.principal:hover {background:shade(@destaque,1.08);}
+.lateral {background:linear-gradient(155deg,alpha(@destaque,HALO),transparent 68%);border-right:1px solid alpha(white,.13);}
+.vidro {background:rgba(27,28,31,.83);}
+.nav,.icone {background:transparent;border-color:transparent;box-shadow:none;color:#b3b3b6;}
+.nav:hover,.icone:hover {background:alpha(white,.08);color:white;}
+.nav.ativo, tab:checked {background:#323437;color:#f5f3ed;box-shadow:inset 0 1px alpha(white,.13);}
+.ativo image, .luz, tab:checked label {color:@destaque;}
+.meta {font:12px monospace;color:#b3b3b6;letter-spacing:1px;}
+.titulo {font-size:26px;font-weight:600;}
+notebook, notebook header {border:none;}
+notebook header {background:#1c1d20;padding:8px;}
+tab {border-radius:9px;color:#b3b3b6;padding:4px 12px; margin:0 4px;}
+tab button {padding:2px;}
+textview {font:15px monospace;}
+scale highlight, scale slider, selection {background:@destaque;color:#111315;}
+button:focus, entry:focus, scale:focus, tab:focus {outline:2px solid @destaque;outline-offset:4px;}
+paned separator {background:#727376;min-width:3px;min-height:3px;}
+.amostra {font-weight:bold;font-size:18px;border-radius:30px;padding:0;}
+.amostra:hover {border:2px solid white;}
+.vidro {padding:24px 16px;}
+.vidro > label {margin-bottom:12px;}
+.previa {padding:16px;font:15px monospace;background:linear-gradient(145deg,alpha(@destaque,HALO),transparent 55%),#101113;border-radius:12px;border:1px solid alpha(white,.13);}
+flowboxchild {padding:6px;}
+.console { padding:16px; }
+button.principal label { color:#111315; }
+fontbutton button, spinbutton, spinbutton entry {background:#292a2d;color:#f5f3ed;border-radius:9px;}
+spinbutton:focus, fontbutton button:focus {outline:2px solid @destaque;outline-offset:4px;}
