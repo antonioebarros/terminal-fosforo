@@ -41,3 +41,17 @@ flowboxchild {padding:6px;}
 button.principal label { color:#111315; }
 fontbutton button, spinbutton, spinbutton entry {background:#292a2d;color:#f5f3ed;border-radius:9px;}
 spinbutton:focus, fontbutton button:focus {outline:2px solid @destaque;outline-offset:4px;}
+.consulta, .consulta viewport {background:#101113;color:#f5f3ed;}
+.consulta .subtexto {color:#b3b3b6;font-size:14px;}
+.consulta .nome-item {font-weight:600;}
+.consulta .detalhes {font:13px monospace;color:#b3b3b6;}
+.consulta separator {background:#323437;min-height:1px;}
+.consulta progressbar trough, .consulta progressbar progress {min-height:6px;border:none;border-radius:4px;background:#343539;}
+.consulta progressbar progress {background:@destaque;}
+.consulta button:disabled {color:#858589;background:#202124;}
+.consulta .registro {background:transparent;border:none;box-shadow:none;padding:12px 8px;}
+.consulta .registro:hover, .consulta .registro:checked {background:alpha(@destaque,.06);}
+.consulta .registro image {color:@destaque;}
+.consulta button.registro:focus {outline-offset:-3px;}
+.ficha {padding:16px 18px;background:transparent;color:#f5f3ed;font:14px monospace;border-bottom:1px solid alpha(@destaque,.18);}
+.ficha .maquina {font-size:16px;font-weight:bold;}

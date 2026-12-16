@@ -16,8 +16,12 @@ gi.require_version("Vte", "2.91")
 from gi.repository import Gtk, Gdk, Pango, Vte
 from PIL import Image
 from fundo import Fundo
+import resumo
+import volume
+from painel import Painel
 import sistema
 import tema
+import ficha
 
 
 def estilo(widget, classe):
@@ -77,7 +81,9 @@ class Fosforo(Gtk.Window):
         header.pack_end(botao("Fechar janela", self.close, "window-close"))
         header.pack_end(botao("Maximizar ou restaurar", lambda: self.unmaximize() if self.is_maximized() else self.maximize(), "window-maximize"))
         header.pack_end(botao("Minimizar", self.iconify, "window-minimize"))
-        header.pack_end(botao("+  Nova aba", self.nova, classe="principal"))
+        nova_aba = botao("+  Nova aba", self.nova, classe="principal")
+        nova_aba.set_tooltip_text("Nova aba · Ctrl+Shift+T")
+        header.pack_end(nova_aba)
         raiz = caixa(espaco=0)
         self.add(raiz)
         self.lateral = estilo(caixa(True, 0), "lateral")
@@ -192,6 +198,7 @@ class Fosforo(Gtk.Window):
         col.add(self.escala)
         self.controles_fonte(col)
         self.controles_fundo(col)
+        self.controles_ficha(col)
         self.aviso = texto("")
         self.aviso.set_line_wrap(True)
         col.add(self.aviso)
@@ -331,10 +338,88 @@ class Fosforo(Gtk.Window):
         self.inicial.connect("changed", lambda w: self.configurar("foco", w.get_active() == 1))
         col.add(self.inicial)
         col.add(botao("Entrar no modo Foco · F11", self.alternar_foco, classe="principal"))
-        col.add(texto("Pressione F11 para voltar aos menus."))
+        ajuda = texto("F11 volta aos menus. Os atalhos funcionam nos dois modos.\n"
+                      "Ctrl+Shift+T  ·  Nova aba\n"
+                      "Ctrl+Tab  ·  Próxima aba     Ctrl+Shift+Tab  ·  Aba anterior\n"
+                      "Ctrl+Shift+→  ·  Dividir à direita\n"
+                      "Ctrl+Shift+↓  ·  Dividir abaixo\n"
+                      "Ctrl+Shift+P  ·  Alternar painel")
+        ajuda.set_line_wrap(True)
+        col.add(ajuda)
 
-    def escolher_imagem(self):
-        dialogo = Gtk.FileChooserDialog(title="Imagem de fundo", transient_for=self,
+    def controles_ficha(self, col):
+        col.add(texto("RESUMO DO SISTEMA  ·  CTRL + SHIFT + I", "meta"))
+        inicio = Gtk.CheckButton(label="Mostrar ao iniciar o Fósforo")
+        inicio.set_active(self.opcoes["ficha"])
+        inicio.connect("toggled", lambda b: self.configurar("ficha", b.get_active()))
+        col.add(inicio)
+        self.previa_ficha = estilo(caixa(True, 0), "leitura")
+        col.add(self.previa_ficha)
+        campos = Gtk.Grid(column_spacing=12, row_spacing=8)
+        col.add(campos)
+        self.campos = {}
+
+        def atualizar(*_):
+            ativos = ",".join(k for k, b in self.campos.items() if b.get_active())
+            self.configurar("campos", ativos)
+            self.atualizar_fichas()
+
+        for i, campo in enumerate(ficha.CAMPOS):
+            b = Gtk.CheckButton(label=campo)
+            b.set_active(campo in self.opcoes["campos"].split(","))
+            self.campos[campo] = b
+            campos.attach(b, i % 3, i // 3, 1, 1)
+            b.connect("toggled", atualizar)
+        linha = caixa()
+        linha.add(botao("Imagem do resumo", lambda: self.escolher_imagem(True), classe="principal"))
+        linha.add(botao("Usar símbolo", lambda: self.retrato(""), classe="nav"))
+        col.add(linha)
+        self.nome_retrato = texto("")
+        self.nome_retrato.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
+        col.add(self.nome_retrato)
+        self.foto_ficha = None
+        self.retrato(self.opcoes["retrato"], inicial=True)
+
+    def retrato(self, caminho, inicial=False):
+        try:
+            self.foto_ficha = ficha.miniatura(caminho)
+        except (OSError, ValueError, Image.DecompressionBombError):
+            self.nome_retrato.set_text("Imagem indisponível. Escolha outra imagem.")
+        else:
+            self.nome_retrato.set_text(Path(caminho).name if caminho else "Símbolo do Fósforo")
+            if not inicial:
+                self.configurar("retrato", caminho)
+        self.atualizar_fichas()
+
+    def atualizar_fichas(self):
+        for anterior in self.previa_ficha.get_children():
+            anterior.destroy()
+        self.previa_ficha.add(ficha.resumo(self.shell, self.opcoes, self.foto_ficha))
+        self.previa_ficha.show_all()
+        for pagina in self.abas.get_children():
+            if pagina.ficha:
+                self.mostrar_ficha(pagina)
+
+    def mostrar_ficha(self, pagina):
+        if pagina.ficha:
+            pagina.ficha.destroy()
+        fechar = botao("Ocultar resumo", self.alternar_ficha, "window-close")
+        pagina.ficha = ficha.resumo(self.shell, self.opcoes, self.foto_ficha, fechar)
+        pagina.pack_start(pagina.ficha, False, False, 0)
+        pagina.reorder_child(pagina.ficha, 0)
+        pagina.ficha.show_all()
+
+    def alternar_ficha(self):
+        pagina = self.pagina()
+        if pagina.ficha:
+            pagina.ficha.destroy()
+            pagina.ficha = None
+        else:
+            self.mostrar_ficha(pagina)
+        self.focar()
+
+    def escolher_imagem(self, retrato=False):
+        dialogo = Gtk.FileChooserDialog(title="Imagem do resumo" if retrato else "Imagem de fundo", transient_for=self,
                                         action=Gtk.FileChooserAction.OPEN)
         dialogo.add_buttons("Cancelar", Gtk.ResponseType.CANCEL, "Abrir", Gtk.ResponseType.OK)
         filtro = Gtk.FileFilter()
@@ -343,7 +428,7 @@ class Fosforo(Gtk.Window):
             filtro.add_mime_type(tipo)
         dialogo.add_filter(filtro)
         if dialogo.run() == Gtk.ResponseType.OK:
-            self.imagem(dialogo.get_filename())
+            (self.retrato if retrato else self.imagem)(dialogo.get_filename())
         dialogo.destroy()
 
     def imagem(self, caminho, inicial=False):
@@ -522,9 +607,11 @@ class Fosforo(Gtk.Window):
         area = Gtk.ScrolledWindow()
         col = caixa(True, 16, 24)
         area.add(col)
+        estilo(area, "consulta")
         col.add(texto(nome, "titulo"))
         linha = caixa()
         opcoes = Gtk.ComboBoxText()
+        opcoes.append_text("Visão geral")
         for chave in sistema.CONSULTAS[nome]:
             opcoes.append_text(chave)
         opcoes.set_active(0)
@@ -541,7 +628,33 @@ class Fosforo(Gtk.Window):
         scroll = Gtk.ScrolledWindow()
         view = Gtk.TextView(editable=False, left_margin=16, top_margin=16, bottom_margin=16)
         scroll.add(view)
-        col.pack_start(scroll, True, True, 0)
+
+        def executar_apt_confirmado(acao, alvo):
+            try:
+                args = sistema.comando_apt(acao, alvo)
+            except ValueError as erro:
+                if painel.get_visible():
+                    painel.resumo.set_text(f"⚠ {erro}")
+                else:
+                    buffer.set_text(f"⚠ {erro}")
+                return
+            if self.confirmar("Executar a operação em uma nova aba?", " ".join(args), "Executar"):
+                self.nova(args)
+
+        def operar_volume(acao):
+            detalhe = f"Destino: {volume.DESTINO}\n"
+            if acao in (volume.FECHAR, volume.BLOQUEAR):
+                detalhe += "Serviços dependentes podem perder acesso. Nenhum processo será encerrado."
+            else:
+                detalhe += "Digite as senhas solicitadas apenas na nova aba do terminal."
+            if self.confirmar(f"{acao} dados?", detalhe, acao):
+                self.nova(["/usr/bin/python3", str(Path(volume.__file__).resolve()), acao])
+
+        painel = Painel(lambda alvo: executar_apt_confirmado("Atualizar", alvo), operar_volume)
+        for bloco in (scroll, painel):
+            col.pack_start(bloco, True, True, 0)
+            bloco.show_all()
+            bloco.set_no_show_all(True)
         buffer = view.get_buffer()
         versao = 0
 
@@ -550,6 +663,9 @@ class Fosforo(Gtk.Window):
             versao += 1
             pedido = versao
             chave = opcoes.get_active_text()
+            geral = chave == "Visão geral"
+            painel.set_visible(geral)
+            scroll.set_visible(not geral)
             valor = entrada.get_text().strip()
             operacao = chave in ("Instalar", "Remover", "Atualizar")
             campo = chave in ("Dependências", "SMART") or operacao
@@ -561,25 +677,28 @@ class Fosforo(Gtk.Window):
             if operacao:
                 buffer.set_text("Informe um pacote. Revise a operação antes de autorizar o APT.")
                 if executar_apt:
-                    try:
-                        args = sistema.comando_apt(chave, valor)
-                    except ValueError as erro:
-                        buffer.set_text("⚠ " + str(erro))
-                        return
-                    if self.confirmar("Executar a operação em uma nova aba?", " ".join(args), "Executar"):
-                        self.nova(args)
+                    executar_apt_confirmado(chave, valor)
                 return
-            buffer.set_text("Consultando…")
+            if geral:
+                painel.resumo.set_text("Consultando…")
+                painel.set_sensitive(False)
+            else:
+                buffer.set_text("Consultando…")
 
             def mostrar(saida):
                 if pedido == versao:
-                    buffer.set_text(saida)
+                    if geral:
+                        painel.carregar(*saida)
+                        painel.set_sensitive(True)
+                    else:
+                        buffer.set_text(saida)
 
             def executar():
                 try:
-                    saida = sistema.consultar(nome, chave, valor)
-                except ValueError as erro:
-                    saida = f"⚠ {erro}"
+                    saida = resumo.consultar(nome) if geral else sistema.consultar(nome, chave, valor)
+                except (ValueError, KeyError, TypeError, OSError) as erro:
+                    aviso = f"⚠ {erro}"
+                    saida = ([], aviso) if geral else aviso
                 GLib.idle_add(mostrar, saida)
             threading.Thread(target=executar, daemon=True).start()
 
@@ -596,10 +715,11 @@ class Fosforo(Gtk.Window):
         self.caminho = texto("", "meta")
         self.caminho.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
         barra.pack_start(self.caminho, True, True, 8)
+        barra.add(botao("Resumo do sistema · Ctrl Shift I", self.alternar_ficha, "dialog-information"))
         barra.add(botao("Modo Foco · F11", self.alternar_foco, "view-fullscreen"))
         barra.add(botao("Pesquisar · Ctrl Shift F", self.pesquisar, "edit-find"))
-        barra.add(botao("Dividir lado a lado", lambda: self.dividir(False), "view-dual"))
-        barra.add(botao("Dividir acima e abaixo", lambda: self.dividir(True), "go-bottom"))
+        barra.add(botao("Dividir à direita · Ctrl+Shift+→", lambda: self.dividir(False), "view-dual"))
+        barra.add(botao("Dividir abaixo · Ctrl+Shift+↓", lambda: self.dividir(True), "go-bottom"))
         barra.add(botao("Fechar painel", self.fechar, "window-close"))
         col.add(barra)
         self.busca = caixa(margem=8)
@@ -646,6 +766,11 @@ class Fosforo(Gtk.Window):
         if term.erro:
             self.estado.set_text("⚠ " + term.erro)
 
+    def nome_aba(self, comando):
+        if not comando:
+            return Path(self.shell).name
+        return "Disco" if comando[0] == "/usr/bin/python3" else "APT"
+
     def criar(self, pagina, comando=None):
         term = Vte.Terminal()
         estilo(term, "console")
@@ -684,8 +809,8 @@ class Fosforo(Gtk.Window):
         def terminou(_, status):
             if comando and term in self.terminais:
                 codigo = os.waitstatus_to_exitcode(status)
-                term.erro = f"APT encerrado com código {codigo}." if codigo else ""
-                term.feed(f"\r\nAPT encerrado. Código {codigo}. Feche esta aba para continuar.\r\n".encode())
+                term.erro = f"{self.nome_aba(comando)} encerrado com código {codigo}." if codigo else ""
+                term.feed(f"\r\n{self.nome_aba(comando)} encerrado. Código {codigo}. Feche esta aba para continuar.\r\n".encode())
                 self.status()
             else:
                 self.remover(term)
@@ -698,12 +823,15 @@ class Fosforo(Gtk.Window):
         return term
 
     def nova(self, comando=None):
-        pagina = caixa()
+        pagina = caixa(True, 0)
+        pagina.ficha = None
+        if not comando and not self.sessao and self.opcoes["ficha"]:
+            self.mostrar_ficha(pagina)
         pagina.connect("draw", self.fundo.desenhar)
         pagina.pack_start(self.criar(pagina, comando), True, True, 0)
         self.sessao += 1
         aba = caixa()
-        aba.add(texto(f"{'APT' if comando else Path(self.shell).name}  ·  {self.sessao:02}"))
+        aba.add(texto(f"{self.nome_aba(comando)}  ·  {self.sessao:02}"))
         aba.add(botao("Fechar aba", lambda: self.fechar_aba(pagina), "window-close"))
         aba.show_all()
         pagina.show_all()
@@ -799,10 +927,20 @@ class Fosforo(Gtk.Window):
         if evento.keyval == Gdk.KEY_F11 and not evento.state & Gtk.accelerator_get_default_mod_mask():
             self.alternar_foco()
             return True
-        mods = Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK
-        if evento.state & mods != mods:
+        ctrl = Gdk.ModifierType.CONTROL_MASK
+        mods = ctrl | Gdk.ModifierType.SHIFT_MASK
+        estado = evento.state & Gtk.accelerator_get_default_mod_mask()
+        if (self.paginas.get_visible_child_name() == "Terminal"
+                and evento.keyval in (Gdk.KEY_Tab, Gdk.KEY_ISO_Left_Tab)
+                and estado in (ctrl, mods)):
+            passo = -1 if estado == mods or evento.keyval == Gdk.KEY_ISO_Left_Tab else 1
+            atual = self.abas.get_current_page()
+            self.abas.set_current_page((atual + passo) % self.abas.get_n_pages())
+            self.focar()
+            return True
+        if estado != mods:
             return False
-        key = Gdk.keyval_name(evento.keyval).lower()
+        key = (Gdk.keyval_name(evento.keyval) or "").lower()
         if key == "t":
             self.nova()
             return True
@@ -810,7 +948,9 @@ class Fosforo(Gtk.Window):
             return False
         t = self.pagina().ativo
         paineis = [w for w,p in self.terminais.items() if p == self.pagina()]
-        acoes = {"f": self.pesquisar, "w": self.fechar, "d": lambda: self.dividir(False),
+        acoes = {"i": self.alternar_ficha, "f": self.pesquisar, "w": self.fechar,
+                 "d": lambda: self.dividir(False), "right": lambda: self.dividir(False),
+                 "down": lambda: self.dividir(True),
                  "c": lambda: t.copy_clipboard_format(Vte.Format.TEXT), "v": t.paste_clipboard,
                  "p": paineis[(paineis.index(t)+1)%len(paineis)].grab_focus}
         if key in acoes:

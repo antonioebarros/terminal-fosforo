@@ -35,7 +35,8 @@ def paleta_ansi(cor):
 
 
 PADRAO = dict(cor="Menta", brilho=50, transparencia=0, vidro=False,
-              intensidade=50, imagem="", foco=False, fonte="Monospace 11")
+              intensidade=50, imagem="", foco=False, fonte="Monospace 11",
+              ficha=True, retrato="", campos="Sistema,Kernel,Shell,Processador,Memória,Ligado")
 
 
 def preferencias():

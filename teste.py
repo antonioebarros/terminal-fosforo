@@ -2,6 +2,9 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 import tempfile
+import resumo
+import subprocess
+import volume
 import sistema
 import tema
 
@@ -41,6 +44,105 @@ class Testes(unittest.TestCase):
         for fundo in ("#101113","#1c1d20","#323437"):
             for cor in ("#F5F3ED","#B3B3B6",*tema.CORES.values()):
                 self.assertGreaterEqual((luminancia(cor)+.05)/(luminancia(fundo)+.05),4.5)
+
+
+class Resumos(unittest.TestCase):
+    @patch("resumo.ler")
+    def test_volume(self, ler):
+        ler.return_value = ['{"blockdevices":[{"name":"sda1","type":"part","size":1024,'
+                            '"fstype":"ext4","mountpoint":"/","label":null,"tran":null,'
+                            '"fsused":250,"fssize":1000,"fsavail":700}]}']
+        itens, _ = resumo.consultar("Armazenamento")
+        self.assertEqual(itens[0].nome, "Sistema")
+        self.assertEqual(itens[0].uso, .25)
+        self.assertIn("700 B livres", itens[0].descricao)
+
+    @patch("resumo.ler")
+    def test_atualizacoes(self, ler):
+        ler.side_effect = [["abc/stable 2 amd64 [upgradable from: 1]"],
+                           ["installed\tabc\tamd64\t1\tEditor",
+                            "config-files\txyz\ti386\t1\tRemovido"]]
+        itens, _ = resumo.consultar("Pacotes")
+        self.assertEqual(len(itens), 1)
+        self.assertEqual(itens[0].estado, "Atualização disponível")
+        self.assertEqual(itens[0].atualizar, "abc:amd64")
+
+    @patch("resumo.ler")
+    def test_servico(self, ler):
+        ler.return_value = ["cups.service loaded failed failed Printer"]
+        itens, _ = resumo.consultar("Serviços")
+        self.assertEqual(itens[0].estado, "Falha")
+        self.assertEqual(itens[0].nome, "Impressão")
+
+    @patch("resumo.shutil.which", return_value=None)
+    def test_sem_motores(self, _):
+        itens, aviso = resumo.consultar("Contêineres")
+        self.assertFalse(itens)
+        self.assertIn("não foram encontrados", aviso)
+
+    @patch("resumo.ler")
+    def test_rede(self, ler):
+        ler.return_value = ['[{"ifname":"lo","flags":["LOOPBACK"]},{"flags":["UP"],"ifname":"eth0",'
+                            '"operstate":"UP","addr_info":[{"local":"192.0.2.1","scope":"global"}]}]']
+        itens, _ = resumo.consultar("Rede")
+        self.assertEqual([i.descricao for i in itens], ["192.0.2.1"])
+
+
+class VolumeDados(unittest.TestCase):
+    def setUp(self):
+        self.bruto = Path("/dev/exemplo")
+        self.mapa = Path("/dev/mapper/luks-exemplo")
+        self.montado = volume.FECHAR, self.bruto, self.mapa
+        self.aberto = volume.MONTAR, self.bruto, self.mapa
+
+    def test_identidade(self):
+        p = {"luks": "fora", "ext4": "dentro", "mapa": self.mapa.name}
+        bruto = dict(name="exemplo", uuid="fora", fstype="crypto_LUKS", pkname=None)
+        interno = dict(name=self.mapa.name, uuid="dentro", type="crypt", label="dados",
+                       fstype="ext4", pkname="exemplo", mountpoints=[])
+        self.assertEqual(volume.identificar(p, [bruto])[1], volume.ABRIR)
+        self.assertEqual(volume.identificar(p, [bruto, interno])[1], volume.MONTAR)
+        for alteracao in (dict(uuid="outro"), dict(mountpoints=["/"]), dict(fstype="LVM2_member")):
+            self.assertRaises(ValueError, volume.identificar, p, [bruto, interno | alteracao])
+
+    @patch("volume.sudo")
+    @patch("volume.verificar")
+    @patch("volume.dependencias", return_value=["servico"])
+    def test_ocupado(self, _, verificar, sudo):
+        verificar.return_value = self.montado
+        self.assertRaises(ValueError, volume.executar, volume.FECHAR)
+        sudo.assert_not_called()
+
+    @patch("volume.sudo")
+    @patch("volume.verificar")
+    @patch("volume.livre")
+    def test_desmontagem_recusada(self, livre, verificar, sudo):
+        verificar.return_value = self.montado
+        sudo.side_effect = [None, subprocess.CalledProcessError(32, "umount")]
+        self.assertRaises(subprocess.CalledProcessError, volume.executar, volume.FECHAR)
+        self.assertEqual(livre.call_count, 2)
+        self.assertEqual(sudo.call_args.args, ("/usr/bin/umount", str(volume.DESTINO)))
+
+    @patch("volume.sudo")
+    @patch("volume.verificar")
+    @patch("volume.livre")
+    @patch("builtins.print")
+    def test_fechar(self, _, livre, verificar, sudo):
+        verificar.side_effect = [self.montado, self.montado, self.aberto]
+        volume.executar(volume.FECHAR)
+        sudo.assert_called_with("/usr/sbin/cryptsetup", "close", self.mapa.name)
+
+    @patch("volume.sudo")
+    @patch("volume.verificar")
+    @patch("volume.subprocess.run")
+    @patch("builtins.print")
+    def test_abrir(self, _, run, verificar, sudo):
+        fechado = volume.ABRIR, self.bruto, self.mapa
+        verificar.side_effect = [fechado, fechado, self.aberto, self.aberto, self.montado]
+        volume.executar(volume.ABRIR)
+        self.assertEqual(sudo.call_args_list[1].args[1], "open")
+        sudo.assert_called_with("/usr/bin/mount", "-t", "ext4", "-o", "rw,nosuid,nodev,relatime",
+                                str(self.mapa), str(volume.DESTINO))
 
 
 if __name__ == "__main__":

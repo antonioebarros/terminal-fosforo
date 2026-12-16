@@ -1,7 +1,9 @@
 import tempfile
+from unittest.mock import patch
+from resumo import Item
 import time
 from pathlib import Path
-from terminal_fosforo import Fosforo, Gtk, Gdk, tema
+from terminal_fosforo import Fosforo, Gtk, Gdk, tema, Painel
 
 
 def esperar():
@@ -71,6 +73,13 @@ with tempfile.TemporaryDirectory() as pasta:
     app.buscar()
     assert t.get_has_selection()
     app.pesquisar()
+    assert app.pagina().ficha.get_visible()
+    atalho = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
+    atalho.keyval = Gdk.KEY_I
+    atalho.state = Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK
+    assert app.tecla(app, atalho)
+    assert app.pagina().ficha is None
+    esperar()
     app.dividir(False)
     app.dividir(True)
     esperar()
@@ -102,21 +111,30 @@ with tempfile.TemporaryDirectory() as pasta:
             app.abrir("Terminal")
             esperar()
             win = app.get_window()
-            captura = Gdk.pixbuf_get_from_window(win, 300, 500, 600, 100)
+            # Meça o fundo do painel novo, longe do prompt e do histórico do Bash.
+            direito = t.get_parent().get_child2()
+            x, y = direito.translate_coordinates(app, 0, 0)
+            largura = direito.get_allocated_width()
+            altura = direito.get_allocated_height()
+            captura = Gdk.pixbuf_get_from_window(win, x+24, y+altura//2, largura-48, 100)
             alfa = round((100 - valor) * 2.55)
             amostras = captura.get_pixels()[3::4]
-            # A divisória dos painéis é opaca.
             assert sum(abs(a-alfa) <= 1 for a in amostras) > len(amostras)*.97
             app.abrir("Aparência")
     app.selecionar("Lavanda")
     app.escala.set_value(35)
     app.imagem(str(Path(__file__).resolve().parent / "design/previa.png"))
+    app.retrato(str(Path(__file__).resolve().parent / "design/previa.png"))
+    app.campos["Kernel"].set_active(False)
     app.vidro.set_active(True)
     app.intensidade.set_value(65)
     app.transparencia.set_value(20)
     app.inicial.set_active(1)
     app.destroy()
     app = Fosforo()
+    assert app.foto_ficha and app.foto_ficha.get_width() <= 152
+    assert not app.campos["Kernel"].get_active()
+    assert app.pagina().ficha.get_visible()
     assert app.pagina().ativo.get_font().to_string() == fonte
     assert app.em_foco and not app.lateral.get_visible() and not app.abas.get_show_tabs()
     assert app.opcoes["intensidade"] == 65 and app.opcoes["transparencia"] == 20
@@ -134,6 +152,40 @@ with tempfile.TemporaryDirectory() as pasta:
     app.vidro.set_active(False)
     foto("foto")
     tecla = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
+    ctrl = Gdk.ModifierType.CONTROL_MASK
+    mods = ctrl | Gdk.ModifierType.SHIFT_MASK
+
+    def pressionar(keyval, estado=mods):
+        tecla.keyval = keyval
+        tecla.state = estado
+        assert app.tecla(app, tecla)
+        esperar()
+        assert app.em_foco and not app.abas.get_show_tabs()
+
+    primeira = app.pagina()
+    pressionar(Gdk.KEY_T)
+    segunda = app.pagina()
+    assert primeira != segunda
+    pressionar(Gdk.KEY_Tab, ctrl)
+    assert app.pagina() == primeira
+    pressionar(Gdk.KEY_ISO_Left_Tab)
+    assert app.pagina() == segunda
+    esquerdo = segunda.ativo
+    pressionar(Gdk.KEY_Right)
+    direito = segunda.ativo
+    assert direito.get_parent().get_orientation() == Gtk.Orientation.HORIZONTAL
+    assert direito.get_parent().get_child2() == direito
+    pressionar(Gdk.KEY_Down)
+    inferior = segunda.ativo
+    assert inferior.get_parent().get_orientation() == Gtk.Orientation.VERTICAL
+    assert inferior.get_parent().get_child2() == inferior
+    pressionar(Gdk.KEY_P)
+    assert segunda.ativo == esquerdo
+    pressionar(Gdk.KEY_P)
+    assert segunda.ativo == direito
+    pressionar(Gdk.KEY_Tab, ctrl)
+    pressionar(Gdk.KEY_Tab, ctrl)
+    assert app.get_focus() == direito
     tecla.keyval = Gdk.KEY_F11
     tecla.state = Gdk.ModifierType(0)
     assert app.tecla(app, tecla)
@@ -141,8 +193,31 @@ with tempfile.TemporaryDirectory() as pasta:
     app.imagem("")
     assert not tema.preferencias()["imagem"]
     assert (app.cor,app.brilho)==("Lavanda",35)
-    app.abrir("Pacotes")
-    esperar()
+    itens = [Item(str(i), "Instalado", "Descrição", "Informação") for i in range(26)]
+    itens.append(Item("Teste", "Disponível", "Edição", "Detalhes", atualizar="teste:amd64"))
+    with patch("resumo.consultar", return_value=(itens, "Teste")):
+        app.abrir("Pacotes")
+        esperar()
+        coluna = app.paginas.get_visible_child().get_child().get_child()
+        painel = next(w for w in coluna.get_children() if isinstance(w, Painel))
+        painel.proxima.clicked()
+        assert painel.indice == 25
+        painel.busca.set_text("edicao")
+        esperar()
+        assert painel.indice == 0 and painel.resultados == itens[-1:]
+        abrir, detalhes = painel.lista.get_children()[0].get_children()
+        abrir.clicked()
+        assert detalhes.get_visible()
+        acao = detalhes.get_children()[1]
+        with patch.object(app, "confirmar", return_value=False) as confirmar, patch.object(app, "nova") as nova:
+            acao.clicked()
+            nova.assert_not_called()
+            confirmar.return_value = True
+            acao.clicked()
+            nova.assert_called_once_with(["/usr/bin/sudo", "/usr/bin/apt", "install",
+                                          "--only-upgrade", "teste:amd64"])
+        painel.filtros.set_active(1)
+        assert not painel.resultados
     app.nova(["/usr/bin/true"])
     esperar()
     assert not app.pagina().ativo.erro
