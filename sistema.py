@@ -32,6 +32,16 @@ CONSULTAS = {
         "Configuração": "nmcli device show",
     },
 }
+GERENCIADOR = "DNF" if Path("/etc/fedora-release").exists() or (
+    Path("/usr/bin/dnf").exists() and not Path("/usr/bin/apt").exists()) else "APT"
+if GERENCIADOR == "DNF":
+    CONSULTAS["Pacotes"] = {
+        "Instalados": "rpm -qa",
+        "Atualizações": "dnf --cacheonly list --upgrades",
+        "Repositórios": "dnf repolist",
+        "Dependências": "rpm -q --requires",
+    }
+
 if shutil.which("nix-channel"):
     CONSULTAS["Pacotes"]["Canais Nix"] = "nix-channel --list"
 if shutil.which("brew"):
@@ -47,7 +57,7 @@ def pacote(nome):
 def consultar(pagina, opcao, valor=""):
     args = CONSULTAS[pagina][opcao].split()
     if opcao == "Dependências":
-        args.append(pacote(valor))
+        args.append(pacote_rpm(valor) if GERENCIADOR == "DNF" else pacote(valor))
     if opcao == "SMART":
         if not re.fullmatch(r"/dev/[a-zA-Z0-9_-]+", valor) or not Path(valor).is_block_device():
             raise ValueError("Informe um disco existente, como /dev/sda.")
@@ -70,3 +80,16 @@ def comando_apt(acao, nome):
     argumentos = {"Instalar": ["install"], "Remover": ["remove"],
                   "Atualizar": ["install", "--only-upgrade"]}
     return ["/usr/bin/sudo", "/usr/bin/apt", *argumentos[acao], pacote(nome)]
+
+
+def pacote_rpm(nome):
+    if not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.+-]*", nome):
+        raise ValueError("Informe um nome de pacote RPM válido.")
+    return nome
+
+
+def comando_pacote(acao, nome):
+    if GERENCIADOR == "DNF":
+        operacoes = {"Instalar": "install", "Remover": "remove", "Atualizar": "upgrade"}
+        return ["/usr/bin/sudo", "/usr/bin/dnf", operacoes[acao], pacote_rpm(nome)]
+    return comando_apt(acao, nome)

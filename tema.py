@@ -1,4 +1,5 @@
 import json
+import re
 import os
 import tempfile
 from pathlib import Path
@@ -24,19 +25,24 @@ HARMONIAS = {
 }
 
 
+def destaque(cor):
+    return CORES.get(cor, cor)
+
+
 def paleta_ansi(cor):
-    pastas, simbolo, links = HARMONIAS[cor]
+    pastas, simbolo, links = HARMONIAS.get(cor, HARMONIAS["Prata"])
     return [
         FUNDO_TERMINAL, "#FF8989", "#96E6BC", "#F1D581",
         pastas, "#D7AEFF", links, "#DEDDE0",
         "#92949C", "#FFADAD", "#B2F5CD", simbolo,
-        pastas, "#E5C9FF", CORES[cor], TEXTO_TERMINAL,
+        pastas, "#E5C9FF", destaque(cor), TEXTO_TERMINAL,
     ]
 
 
 PADRAO = dict(cor="Menta", brilho=50, transparencia=0, vidro=False,
               intensidade=50, imagem="", foco=False, fonte="Monospace 11",
-              ficha=True, retrato="", campos="Sistema,Kernel,Shell,Processador,Memória,Ligado")
+              compacta=False, densa=False, estado=True, faixa=50, opacidade=28,
+              tamanho_retrato=60, ficha=True, retrato="", campos="Sistema,Kernel,Shell,Processador,Memória,Ligado")
 
 
 def preferencias():
@@ -47,16 +53,18 @@ def preferencias():
             origem = origem.parent.parent / "fosforo" / "aparencia.json"
         dados = json.loads(origem.read_text())
         if isinstance(dados, dict):
-            if (dados.get("cor") not in tuple(CORES) or type(dados.get("brilho")) is not int
+            cor = dados.get("cor")
+            if not isinstance(cor, str) or not (cor in CORES or re.fullmatch(r"#[0-9a-fA-F]{6}", cor)):
+                return opcoes
+            if (type(dados.get("brilho")) is not int
                     or not 0 <= dados["brilho"] <= 100):
                 return opcoes
+            dados.setdefault("faixa", dados["brilho"])
             for chave, padrao in PADRAO.items():
                 valor = dados.get(chave)
                 if type(valor) is not type(padrao):
                     continue
                 if type(valor) is int and not 0 <= valor <= 100:
-                    continue
-                if chave == "cor" and valor not in CORES:
                     continue
                 opcoes[chave] = valor
     except (OSError, ValueError):
@@ -84,4 +92,4 @@ def css(cor, brilho):
     regras = Path(__file__).with_name("tema.css").read_text()
     for nome, hexcode in CORES.items():
         regras += f"#{nome} {{background:{hexcode}; color:#111315;}}"
-    return regras.replace("ACENTO", CORES[cor]).replace("HALO", str(.38*brilho/50))
+    return regras.replace("ACENTO", destaque(cor)).replace("HALO", str(.38*brilho/50))

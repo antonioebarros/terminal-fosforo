@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import volume
+import sistema
 import subprocess
 from collections import Counter
 from dataclasses import dataclass
@@ -18,6 +19,7 @@ class Item:
     uso: float | None = None
     atualizar: str | None = None
     acoes: tuple = ()
+    montagem: str = ""
 
 
 def ler(*args):
@@ -89,10 +91,39 @@ def armazenamento(avisos):
             tipo = {volume.FECHAR: "Montado", volume.MONTAR: "Desbloqueado",
                     volume.ABRIR: "Bloqueado"}[acao]
             detalhes += aviso
-        yield Item(nome, tipo, info, detalhes, uso, acoes=acoes if d is alvo else ())
+        montagem = ""
+        if ponto and ponto.startswith("/"):
+            montagem = "Montados"
+        elif d["fstype"] and d["fstype"] not in ("swap", "crypto_LUKS", "LVM2_member", "linux_raid_member"):
+            montagem = "Desmontados"
+        yield Item(nome, tipo, info, detalhes, uso, acoes=acoes if d is alvo else (), montagem=montagem)
+
+
+def pacotes_rpm(avisos):
+    novas = {}
+    try:
+        for linha in ler("dnf", "--cacheonly", "list", "--upgrades"):
+            campos = linha.split()
+            if len(campos) >= 3 and "." in campos[0]:
+                novas[campos[0]] = campos[1]
+    except ValueError as erro:
+        avisos.append(str(erro))
+    formato = r"%{NAME}\t%{ARCH}\t%{VERSION}-%{RELEASE}\t%{SUMMARY}\n"
+    for linha in ler("rpm", "-qa", "--qf", formato):
+        nome, arquitetura, versao, descricao = linha.split("\t", 3)
+        alvo = f"{nome}.{arquitetura}"
+        nova = novas.get(alvo)
+        info = f"Versão instalada {versao} · {arquitetura}"
+        if nova:
+            info += f"\nVersão disponível {nova}"
+        yield Item(nome, "Atualização disponível" if nova else "Instalado", descricao, info,
+                   atualizar=alvo if nova else None)
 
 
 def pacotes(avisos):
+    if sistema.GERENCIADOR == "DNF":
+        yield from pacotes_rpm(avisos)
+        return
     novas = {}
     try:
         for linha in ler("apt", "list", "--upgradable"):

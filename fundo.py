@@ -53,7 +53,7 @@ class Fundo:
             cr.scale(escala, escala)
             Gdk.cairo_set_source_pixbuf(cr, foto, 0, 0)
             cr.get_source().set_extend(cairo.EXTEND_PAD)
-            cr.paint_with_alpha(.28)
+            cr.paint_with_alpha(self.opcoes["opacidade"] / 100)
             cr.restore()
         if self.opcoes["vidro"]:
             cr.set_source_rgb(.74, .80, .86)

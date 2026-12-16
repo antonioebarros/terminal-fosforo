@@ -1,6 +1,23 @@
 # Terminal Fósforo
 
-Aplicativo Linux em Python 3, GTK 3 e VTE 2.91. Para iniciar no Debian 13, execute na pasta do projeto em uma sessão gráfica.
+Aplicativo Linux em Python 3, GTK 3 e VTE 2.91.
+
+## Instalação por pacote
+
+Na pasta que contém o pacote, escolha o comando da sua distribuição.
+
+- Debian 13 — `sudo apt install ./terminal-fosforo_0.1.0-1_all.deb`
+- Fedora com DNF — `sudo dnf install ./terminal-fosforo-0.1.0-1.noarch.rpm`
+
+Abra **Terminal Fósforo** pelo menu de aplicativos ou com `terminal-fosforo`. Os pacotes não incluem configurações, imagens pessoais ou perfis de discos. A seção Pacotes usa APT no Debian e DNF no Fedora. Os recursos de disco dependem de utilitários e permissões locais.
+
+## Gerar pacotes
+
+No Debian, instale `dpkg-dev rpm desktop-file-utils python3-gi gir1.2-gdkpixbuf-2.0 librsvg2-common`. Execute `python3 empacotamento/gerar.py` para criar os dois formatos em `dist/`. Os argumentos opcionais `deb` e `rpm` limitam a saída a um formato. O ícone vetorial é rasterizado durante a compilação.
+
+## Execução pelo código-fonte
+
+Para iniciar no Debian 13, execute na pasta do projeto em uma sessão gráfica.
 
 ```sh
 sudo apt install python3-gi python3-gi-cairo python3-pil gir1.2-gtk-3.0 gir1.2-vte-2.91
@@ -25,24 +42,36 @@ No Bash, o arquivo local `prompt.bash` carrega `~/.bashrc` e define o prompt des
 | Ctrl + Shift + F | Abrir ou fechar pesquisa |
 | Ctrl + Shift + C / V | Copiar ou colar |
 
-Os atalhos funcionam nos modos Padrão e Foco. A navegação entre abas é circular e preserva o painel ativo de cada aba. Em janelas estreitas, abra o menu superior para acessar Aparência. As preferências ficam em `$XDG_CONFIG_HOME/terminal-fosforo/aparencia.json` ou `~/.config/terminal-fosforo/aparencia.json`.
+Os atalhos funcionam nos modos Padrão e Foco. A navegação entre abas é circular e preserva o painel ativo de cada aba. O botão de menu alterna entre a barra lateral expandida e a compacta. Abaixo de 850 px, a barra usa ícones e o botão permite ocultá-la. As preferências ficam em `$XDG_CONFIG_HOME/terminal-fosforo/aparencia.json` ou `~/.config/terminal-fosforo/aparencia.json`.
+### Aparência
+
+Clique no ícone de paleta no canto inferior esquerdo. A prévia acompanha os ajustes e as preferências são salvas automaticamente.
+
+- **Geral** permite configurar a abertura em modo Foco, o menu compacto, a densidade, o rodapé e a exibição inicial do resumo.
+- **Cores** oferece sete paletas e uma cor personalizada com verificação de contraste. O brilho ambiente e a iluminação do comando são independentes. Na primeira abertura após a atualização, ambos herdam o brilho anterior.
+- **Tipografia** reúne a família, o peso e o tamanho da fonte.
+- **Fundo** controla a imagem, sua visibilidade, a transparência da janela e o vidro fosco.
+- **Resumo** permite ajustar os dados exibidos e a imagem, inclusive o tamanho do retrato.
+
+O botão **+** fica à esquerda das abas. À direita ficam as ferramentas de resumo, pesquisa, divisão e fechamento de painel. O rodapé mostra a pasta do painel ativo.
+
 ### Resumo do sistema
 
 A primeira aba mostra o resumo acima do prompt. Use **Ctrl + Shift + I** ou o botão de informações para alternar o resumo em qualquer aba. Os dados são locais e atualizados ao reabrir o painel. O resumo fica fixo, fora do histórico do shell.
 
-Em **Aparência → Resumo do sistema**, escolha os campos, ative ou desative a abertura automática e confira a prévia. **Imagem do resumo** aceita PNG, JPEG e WebP. O aplicativo preserva as proporções e a transparência e guarda o caminho local. **Usar símbolo** restaura as cinco barras do Fósforo. O papel de parede é independente.
+Em **Aparência → Resumo**, escolha os campos e confira a prévia. **Imagem do resumo** aceita PNG, JPEG e WebP. O aplicativo preserva as proporções e a transparência e guarda o caminho local. **Usar símbolo** restaura as cinco barras do Fósforo. O papel de parede é independente.
 
 ### Fonte do terminal
 
-Em **Aparência → Fonte e estilo do terminal**, selecione uma fonte instalada, ajuste o tamanho de 6 a 72 pontos e escolha o peso. O botão de desfazer restaura Monospace 11. O VTE usa a variante disponível mais próxima do peso selecionado. O itálico depende das sequências ANSI emitidas pelos programas. Prefira fontes monoespaçadas para alinhar colunas. As mudanças afetam todas as sessões e ficam salvas.
+Em **Aparência → Tipografia**, selecione uma fonte instalada, ajuste o tamanho de 6 a 72 pontos e escolha o peso. O botão de desfazer restaura Monospace 11. O VTE usa a variante disponível mais próxima do peso selecionado. O itálico depende das sequências ANSI emitidas pelos programas. Prefira fontes monoespaçadas para alinhar colunas. As mudanças afetam todas as sessões e ficam salvas.
 
 ### Fundo e modo de abertura
 
-Em **Aparência**, escolha uma imagem PNG, JPEG ou WebP. O terminal centraliza a foto e recorta as bordas para preencher a área sem distorção. O aplicativo guarda o caminho local. Se o arquivo ficar indisponível, o fundo volta ao grafite.
+Em **Aparência → Fundo**, escolha uma imagem PNG, JPEG ou WebP. O terminal centraliza a foto e recorta as bordas para preencher a área sem distorção. O aplicativo guarda o caminho local. Se o arquivo ficar indisponível, o fundo volta ao grafite.
 
 **Vidro fosco** desfoca a imagem de fundo e adiciona uma camada clara discreta. O controle de intensidade ajusta os dois efeitos. A transparência deixa o desktop aparecer atrás do terminal em sessões com compositor. O desfoque da área de trabalho depende do ambiente gráfico. As letras permanecem opacas.
 
-Em **Ao iniciar**, escolha Padrão ou Foco. F11 oculta ou restaura os menus, a barra de título, as abas e a barra de estado sem fechar as sessões. A escolha de inicialização permanece independente da alternância por F11.
+Em **Aparência → Geral → Ao iniciar**, escolha Padrão ou Foco. F11 oculta ou restaura os menus, a barra de título, as abas e a barra de estado sem fechar as sessões. A escolha de inicialização permanece independente da alternância por F11.
 
 ### Consultas do sistema
 

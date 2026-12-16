@@ -1,15 +1,15 @@
 @define-color destaque ACENTO;
 window, headerbar, dialog, menu, popover, .fundo { background:#1c1d20; color:#f5f3ed; }
-window { font: 15px system-ui; }
-headerbar { padding:8px 12px; border-bottom:1px solid alpha(white,.13); box-shadow:inset 0 1px alpha(white,.09); }
+window { font: 14px system-ui; }
+headerbar { min-height:50px; padding:0 10px; border-bottom:1px solid alpha(white,.13); box-shadow:inset 0 1px alpha(white,.09); }
 decoration { border-radius:20px; }
 button, combobox button, entry {
  background:#292a2d; color:#f5f3ed; border:1px solid alpha(white,.13);
- border-radius:9px; padding:8px 12px; box-shadow:inset 0 1px alpha(white,.09);
+ border-radius:9px; padding:6px 10px; box-shadow:inset 0 1px alpha(white,.09);
 }
 entry, notebook, notebook stack, textview text, .leitura { background:#101113; color:#f5f3ed; }
 button:hover, menuitem:hover { background:#414246; }
-button:active { padding-top:9px; padding-bottom:7px; }
+button:active {background:alpha(@destaque,.12);}
 button.principal {
  background:linear-gradient(alpha(white,.2),transparent), @destaque;
  color:#111315; font-weight:600; box-shadow:inset 0 -3px alpha(black,.14),0 2px 3px alpha(black,.45);
@@ -19,13 +19,13 @@ button.principal:hover {background:shade(@destaque,1.08);}
 .vidro {background:rgba(27,28,31,.83);}
 .nav,.icone {background:transparent;border-color:transparent;box-shadow:none;color:#b3b3b6;}
 .nav:hover,.icone:hover {background:alpha(white,.08);color:white;}
-.nav.ativo, tab:checked {background:#323437;color:#f5f3ed;box-shadow:inset 0 1px alpha(white,.13);}
-.ativo image, .luz, tab:checked label {color:@destaque;}
-.meta {font:12px monospace;color:#b3b3b6;letter-spacing:1px;}
-.titulo {font-size:26px;font-weight:600;}
+.nav.ativo {background:alpha(@destaque,.10);color:#f5f3ed;box-shadow:inset 3px 0 @destaque;}
+.ativo drawingarea, .luz, tab:checked label {color:@destaque;}
+.meta {font:12px monospace;color:#b3b3b6;letter-spacing:0px;}
+.titulo {font-size:24px;font-weight:600;}
 notebook, notebook header {border:none;}
-notebook header {background:#1c1d20;padding:8px;}
-tab {border-radius:9px;color:#b3b3b6;padding:4px 12px; margin:0 4px;}
+notebook header {background:#191a1d;padding:4px 8px 0;border-bottom:1px solid alpha(white,.08);}
+tab {font:13px monospace;border-radius:6px 6px 0 0;color:#b3b3b6;padding:3px 8px; margin:0 2px;}
 tab button {padding:2px;}
 textview {font:15px monospace;}
 scale highlight, scale slider, selection {background:@destaque;color:#111315;}
@@ -33,15 +33,15 @@ button:focus, entry:focus, scale:focus, tab:focus {outline:2px solid @destaque;o
 paned separator {background:#727376;min-width:3px;min-height:3px;}
 .amostra {font-weight:bold;font-size:18px;border-radius:30px;padding:0;}
 .amostra:hover {border:2px solid white;}
-.vidro {padding:24px 16px;}
-.vidro > label {margin-bottom:12px;}
+.vidro {padding:16px 12px;}
+.grupo {font:600 11px system-ui;letter-spacing:1px;color:#aaaab0;margin:22px 10px 8px;}
 .previa {padding:16px;font:15px monospace;background:linear-gradient(145deg,alpha(@destaque,HALO),transparent 55%),#101113;border-radius:12px;border:1px solid alpha(white,.13);}
 flowboxchild {padding:6px;}
 .console { padding:16px; }
 button.principal label { color:#111315; }
 fontbutton button, spinbutton, spinbutton entry {background:#292a2d;color:#f5f3ed;border-radius:9px;}
 spinbutton:focus, fontbutton button:focus {outline:2px solid @destaque;outline-offset:4px;}
-.consulta, .consulta viewport {background:#101113;color:#f5f3ed;}
+.consulta, .consulta viewport {background:#131416;color:#f5f3ed;}
 .consulta .subtexto {color:#b3b3b6;font-size:14px;}
 .consulta .nome-item {font-weight:600;}
 .consulta .detalhes {font:13px monospace;color:#b3b3b6;}
@@ -55,3 +55,19 @@ spinbutton:focus, fontbutton button:focus {outline:2px solid @destaque;outline-o
 .consulta button.registro:focus {outline-offset:-3px;}
 .ficha {padding:16px 18px;background:transparent;color:#f5f3ed;font:14px monospace;border-bottom:1px solid alpha(@destaque,.18);}
 .ficha .maquina {font-size:16px;font-weight:bold;}
+.marca,.secao {font-weight:600;}
+.secao {font-size:16px;}
+.lateral .nav {min-height:42px;padding:0 9px;color:#c5c5c9;}
+.lateral .nav.ativo {color:#f5f3ed;}
+.lateral.densa .nav {min-height:34px;}
+button.icone {min-width:18px;min-height:32px;padding:0 7px;}
+tab button.icone {min-height:24px;padding:0 2px;}
+.rodape {padding:6px 18px;border-top:1px solid alpha(white,.08);}
+.categorias {border-bottom:1px solid alpha(white,.09);}
+.categoria {background:transparent;border:none;box-shadow:none;border-radius:0;padding:8px 10px;color:#c5c5c9;}
+.categoria:hover {background:alpha(white,.04);}
+.categoria.ativo,tab:checked {background:alpha(white,.035);box-shadow:inset 0 -2px @destaque;color:@destaque;}
+.opcao {padding-bottom:12px;border-bottom:1px solid alpha(white,.08);min-height:32px;}
+switch:checked {background:@destaque;color:#101113;}
+switch:checked slider {background:#242528;}
+scale value {font:13px monospace;color:@destaque;}

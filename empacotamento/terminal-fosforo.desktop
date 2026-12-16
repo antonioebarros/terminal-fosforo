@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal Fósforo
+GenericName=Terminal Emulator
+GenericName[pt_BR]=Emulador de terminal
+Comment=Terminal with split panes and system information
+Comment[pt_BR]=Terminal com painéis divididos e informações do sistema
+Exec=terminal-fosforo
+Icon=terminal-fosforo
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=terminal;shell;console;fosforo;
+StartupWMClass=terminal-fosforo

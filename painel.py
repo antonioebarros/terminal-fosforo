@@ -21,7 +21,7 @@ def rotulo(valor, classe=""):
 class Painel(Gtk.Box):
     limite = 25
 
-    def __init__(self, atualizar_pacote, operar_volume):
+    def __init__(self, atualizar_pacote, operar_volume, armazenamento=False):
         self.operar_volume = operar_volume
         self.atualizar_pacote = atualizar_pacote
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12)
@@ -29,6 +29,17 @@ class Painel(Gtk.Box):
         self.indice = 0
         self.resumo = rotulo("", "subtexto")
         self.add(self.resumo)
+        self.montagem = "Todos"
+        self.todos = "Todos os tipos" if armazenamento else "Todos"
+        if armazenamento:
+            filtros = Gtk.Box(spacing=6)
+            self.add(filtros)
+            for nome in ("Todos", "Montados", "Desmontados"):
+                b = Gtk.Button(label=nome)
+                b.get_style_context().add_class("nav")
+                b.connect("clicked", self.selecionar_montagem)
+                filtros.add(b)
+            filtros.get_children()[0].get_style_context().add_class("ativo")
         self.filtros = Gtk.ComboBoxText()
         self.filtros.get_accessible().set_name("Filtrar por estado ou tipo")
         self.busca = Gtk.SearchEntry(placeholder_text="Buscar nesta seção")
@@ -58,13 +69,21 @@ class Painel(Gtk.Box):
         self.busca.connect("search-changed", self.filtrar)
         self.filtros.connect("changed", self.filtrar)
 
+    def selecionar_montagem(self, botao):
+        self.montagem = botao.get_label()
+        for b in botao.get_parent().get_children():
+            ctx = b.get_style_context()
+            (ctx.add_class if b == botao else ctx.remove_class)("ativo")
+        self.filtros.set_active(0)
+        self.filtrar()
+
     def carregar(self, itens, mensagem):
         estado = self.filtros.get_active_text()
         self.resumo.set_text(mensagem)
         self.filtros.remove_all()
         self.itens = [(i, normalizar(" ".join((i.nome, i.descricao, i.estado, i.detalhes))))
                       for i in itens]
-        opcoes = ["Todos", *dict.fromkeys(i.estado for i in itens)]
+        opcoes = [self.todos, *dict.fromkeys(i.estado for i in itens)]
         for valor in opcoes:
             self.filtros.append_text(valor)
         self.filtros.set_active(opcoes.index(estado) if estado in opcoes else 0)
@@ -75,7 +94,8 @@ class Painel(Gtk.Box):
             return
         termo = normalizar(self.busca.get_text().strip())
         self.resultados = [i for i, chave in self.itens if termo in chave
-                           and (estado == "Todos" or estado == i.estado)]
+                           and (estado == self.todos or estado == i.estado)
+                           and (self.montagem == "Todos" or self.montagem == i.montagem)]
         self.exibir(0)
 
     def exibir(self, inicio):

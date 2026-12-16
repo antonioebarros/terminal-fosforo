@@ -1,4 +1,5 @@
 import tempfile
+import sistema
 from unittest.mock import patch
 from resumo import Item
 import time
@@ -91,6 +92,20 @@ with tempfile.TemporaryDirectory() as pasta:
     esperar()
     assert len(app.terminais)==2
     app.abrir("Aparência")
+    app.alternar()
+    assert app.opcoes["compacta"] and not app.rotulos[0].get_visible()
+    app.alternar()
+    assert app.rotulos[0].get_visible()
+    for nome, categoria in app.categorias.items():
+        categoria.clicked()
+        assert app.secoes.get_visible_child_name() == nome
+        assert app.amostra_fundo.get_visible() == (nome != "Resumo")
+    app.categorias["Cores"].clicked()
+    cor_teste = Gdk.RGBA()
+    cor_teste.parse("#ABCDEF")
+    app.personalizada.set_rgba(cor_teste)
+    app.personalizada.emit("color-set")
+    assert tema.preferencias()["cor"] == "#ABCDEF"
     for cor in tema.CORES:
         app.amostras[cor].clicked()
         for valor in (0,50,100):
@@ -130,6 +145,8 @@ with tempfile.TemporaryDirectory() as pasta:
     app.intensidade.set_value(65)
     app.transparencia.set_value(20)
     app.inicial.set_active(1)
+    app.compacta.set_active(True)
+    app.configurar("estado", False)
     app.destroy()
     app = Fosforo()
     assert app.foto_ficha and app.foto_ficha.get_width() <= 152
@@ -190,11 +207,13 @@ with tempfile.TemporaryDirectory() as pasta:
     tecla.state = Gdk.ModifierType(0)
     assert app.tecla(app, tecla)
     assert app.abas.get_show_tabs() and app.get_titlebar().get_visible()
+    assert app.lateral.get_visible() and not app.rotulos[0].get_visible()
+    assert not app.rodape.get_visible()
     app.imagem("")
     assert not tema.preferencias()["imagem"]
     assert (app.cor,app.brilho)==("Lavanda",35)
     itens = [Item(str(i), "Instalado", "Descrição", "Informação") for i in range(26)]
-    itens.append(Item("Teste", "Disponível", "Edição", "Detalhes", atualizar="teste:amd64"))
+    itens.append(Item("Teste", "Disponível", "Edição", "Detalhes", atualizar="teste.amd64" if sistema.GERENCIADOR == "DNF" else "teste:amd64"))
     with patch("resumo.consultar", return_value=(itens, "Teste")):
         app.abrir("Pacotes")
         esperar()
@@ -214,8 +233,7 @@ with tempfile.TemporaryDirectory() as pasta:
             nova.assert_not_called()
             confirmar.return_value = True
             acao.clicked()
-            nova.assert_called_once_with(["/usr/bin/sudo", "/usr/bin/apt", "install",
-                                          "--only-upgrade", "teste:amd64"])
+            nova.assert_called_once_with(sistema.comando_pacote("Atualizar", "teste.amd64" if sistema.GERENCIADOR == "DNF" else "teste:amd64"))
         painel.filtros.set_active(1)
         assert not painel.resultados
     app.nova(["/usr/bin/true"])
@@ -224,7 +242,7 @@ with tempfile.TemporaryDirectory() as pasta:
     app.resize(560,600)
     app.abrir("Aparência")
     foto("estreita")
-    app.paginas.get_visible_child().get_vadjustment().set_value(460)
+    app.categorias["Tipografia"].clicked()
     foto("tipografia")
     app.seletor_fonte.clicked()
     esperar()

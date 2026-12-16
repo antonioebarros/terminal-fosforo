@@ -24,10 +24,30 @@ class Testes(unittest.TestCase):
             self.assertTrue(tema.salvar("Lavanda", 35))
             self.assertEqual(tema.carregar(), ("Lavanda", 35))
 
+    def test_migracao_visual(self):
+        with tempfile.TemporaryDirectory() as pasta, patch.object(tema, "ARQUIVO", Path(pasta)/"prefs"):
+            tema.salvar("Damasco", 79)
+            preferencias = tema.preferencias()
+            self.assertEqual(preferencias["faixa"], 79)
+            self.assertEqual(preferencias["opacidade"], 28)
+            tema.salvar("#ABCDEF", 20, faixa=60)
+            self.assertEqual(tema.preferencias()["faixa"], 60)
+            self.assertEqual(tema.paleta_ansi(tema.carregar()[0])[14], "#ABCDEF")
+
     def test_apt(self):
         for entrada in ("--help", "a b", "curl-", "curl+", "a;id", ""):
             self.assertRaises(ValueError, sistema.comando_apt, "Instalar", entrada)
         self.assertEqual(sistema.comando_apt("Atualizar","curl")[-2:], ["--only-upgrade","curl"])
+
+    @patch.object(sistema, "GERENCIADOR", "DNF")
+    @patch("resumo.ler")
+    def test_dnf(self, ler):
+        ler.side_effect = [["editor.x86_64 2-1 updates"], ["editor\tx86_64\t1-1\tEditor"]]
+        itens, _ = resumo.consultar("Pacotes")
+        self.assertEqual(itens[0].atualizar, "editor.x86_64")
+        self.assertEqual(sistema.comando_pacote("Atualizar", itens[0].atualizar),
+                         ["/usr/bin/sudo", "/usr/bin/dnf", "upgrade", "editor.x86_64"])
+        self.assertRaises(ValueError, sistema.comando_pacote, "Instalar", "--help")
 
     def test_ansi(self):
         for nome, destaque in tema.CORES.items():
@@ -55,9 +75,11 @@ class Resumos(unittest.TestCase):
         itens, _ = resumo.consultar("Armazenamento")
         self.assertEqual(itens[0].nome, "Sistema")
         self.assertEqual(itens[0].uso, .25)
+        self.assertEqual(itens[0].montagem, "Montados")
         self.assertIn("700 B livres", itens[0].descricao)
 
     @patch("resumo.ler")
+    @patch.object(sistema, "GERENCIADOR", "APT")
     def test_atualizacoes(self, ler):
         ler.side_effect = [["abc/stable 2 amd64 [upgradable from: 1]"],
                            ["installed\tabc\tamd64\t1\tEditor",

@@ -57,7 +57,11 @@ def resumo(shell, opcoes, foto, fechar=None):
     linha = Gtk.Box(spacing=22)
     linha.get_style_context().add_class("ficha")
     if foto:
-        marca = Gtk.Image.new_from_pixbuf(foto)
+        limite = 80 + round(1.2 * opcoes["tamanho_retrato"])
+        escala = limite / max(foto.get_width(), foto.get_height())
+        largura = max(1, round(foto.get_width() * escala))
+        altura = max(1, round(foto.get_height() * escala))
+        marca = Gtk.Image.new_from_pixbuf(foto.scale_simple(largura, altura, GdkPixbuf.InterpType.BILINEAR))
     else:
         marca = Gtk.DrawingArea()
         marca.set_size_request(134, 76)

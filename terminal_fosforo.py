@@ -24,6 +24,48 @@ import tema
 import ficha
 
 
+def icone_menu(nome):
+    """Traços na mesma grade de 24 unidades em todos os temas de ícones."""
+    caminhos = {
+        "Terminal": "4 5 20 5 20 19 4 19 4 5;7 9 10 12 7 15;12 15 17 15",
+        "Pacotes": "3 7 12 2 21 7 21 17 12 22 3 17 3 7 12 12 21 7;12 12 12 22;8 5 17 10",
+        "Serviços": "3 7 7 7;11 7 21 7;3 17 13 17;17 17 21 17;7 5 11 5 11 9 7 9 7 5;13 15 17 15 17 19 13 19 13 15",
+        "Contêineres": "3 3 10 3 10 10 3 10 3 3;14 3 21 3 21 10 14 10 14 3;3 14 10 14 10 21 3 21 3 14;14 14 21 14 21 21 14 21 14 14",
+        "Armazenamento": "3 14 6 4 18 4 21 14 21 19 3 19 3 14 21 14;16 16.5 17 16.5",
+    }
+    area = Gtk.DrawingArea()
+    area.set_size_request(18, 18)
+    area.set_valign(Gtk.Align.CENTER)
+
+    def desenhar(widget, cr):
+        cr.scale(.75, .75)
+        cr.set_line_width(1.7)
+        cr.set_line_join(cairo.LINE_JOIN_ROUND)
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        Gdk.cairo_set_source_rgba(cr, widget.get_style_context().get_color(Gtk.StateFlags.NORMAL))
+        if nome == "Rede":
+            for raio in (2, 7, 12, 17):
+                cr.new_sub_path()
+                cr.arc(12, 21, raio, 1.27*pi, 1.73*pi)
+        elif nome == "Aparência":
+            cr.arc(12, 12, 9, pi/2, 2*pi)
+            cr.curve_to(21, 19, 10, 11, 13, 18)
+            cr.curve_to(14, 20, 13, 21, 12, 21)
+            for x, y in ((7, 11), (11, 7), (16, 9)):
+                cr.new_sub_path()
+                cr.arc(x, y, .6, 0, 2*pi)
+        else:
+            for trecho in caminhos[nome].split(";"):
+                coords = iter(map(float, trecho.split()))
+                cr.move_to(next(coords), next(coords))
+                for x, y in zip(coords, coords):
+                    cr.line_to(x, y)
+        cr.stroke()
+
+    area.connect("draw", desenhar)
+    return area
+
+
 def estilo(widget, classe):
     widget.get_style_context().add_class(classe)
     return widget
@@ -55,6 +97,13 @@ def botao(nome, acao, icone=None, classe="icone"):
 class Fosforo(Gtk.Window):
     def __init__(self):
         super().__init__(title="Terminal Fósforo")
+        self.set_icon_name("terminal-fosforo")
+        icone = Path(__file__).resolve().with_name("terminal-fosforo.svg")
+        if icone.is_file():
+            try:
+                self.set_icon_from_file(str(icone))
+            except GLib.Error:
+                self.set_icon_name("utilities-terminal")
         self.set_default_size(1120, 720)
         visual = self.get_screen().get_rgba_visual()
         if visual:
@@ -72,37 +121,41 @@ class Fosforo(Gtk.Window):
         self.shell = os.getenv("SHELL") or pwd.getpwuid(os.getuid()).pw_shell or "/bin/sh"
         header = Gtk.HeaderBar(show_close_button=False)
         self.set_titlebar(header)
-        self.menu = botao("Mostrar ou ocultar menu", self.alternar, "open-menu")
+        self.menu = botao("Alternar menu compacto", self.alternar, "open-menu")
         header.pack_start(self.menu)
         header.pack_start(texto("▂▆█▆▃", "luz"))
-        header.pack_start(texto("Terminal Fósforo"))
-        self.titulo = texto("TERMINAL", "meta")
-        header.set_custom_title(self.titulo)
+        header.pack_start(texto("Fósforo", "marca"))
+        header.set_custom_title(texto(""))
         header.pack_end(botao("Fechar janela", self.close, "window-close"))
         header.pack_end(botao("Maximizar ou restaurar", lambda: self.unmaximize() if self.is_maximized() else self.maximize(), "window-maximize"))
         header.pack_end(botao("Minimizar", self.iconify, "window-minimize"))
-        nova_aba = botao("+  Nova aba", self.nova, classe="principal")
-        nova_aba.set_tooltip_text("Nova aba · Ctrl+Shift+T")
-        header.pack_end(nova_aba)
+        header.pack_end(botao("Modo Foco · F11", self.alternar_foco, "view-fullscreen"))
         raiz = caixa(espaco=0)
         self.add(raiz)
         self.lateral = estilo(caixa(True, 0), "lateral")
         raiz.add(self.lateral)
-        nav = estilo(caixa(True, 8), "vidro")
+        nav = estilo(caixa(True, 4), "vidro")
         self.lateral.pack_start(nav, True, True, 0)
-        nav.add(texto("ESPAÇO DE TRABALHO", "meta"))
+        self.grupo_sistema = texto("SISTEMA", "grupo")
+        self.rotulos = []
         self.paginas = Gtk.Stack(transition_type=Gtk.StackTransitionType.NONE,
                                  transition_duration=0)
         self.paginas.connect("notify::visible-child", self.redesenhar_pagina)
         raiz.pack_start(self.paginas, True, True, 0)
         self.botoes = {}
-        icones = ["utilities-terminal", "system-software-install", "preferences-system",
-                  "view-grid", "drive-harddisk", "network-wired", "applications-graphics"]
-        for nome, icone in zip(["Terminal", *sistema.CONSULTAS, "Aparência"], icones):
-            b = botao(nome, lambda n=nome: self.abrir(n), icone, "nav")
-            b.set_label(nome)
-            b.set_always_show_image(True)
-            b.set_alignment(0, .5)
+        for nome in ["Terminal", *sistema.CONSULTAS, "Aparência"]:
+            if nome == "Pacotes":
+                nav.add(self.grupo_sistema)
+            b = estilo(Gtk.Button(), "nav")
+            b.set_tooltip_text(nome)
+            b.get_accessible().set_name(nome)
+            b.connect("clicked", lambda _, n=nome: self.abrir(n))
+            linha = caixa(espaco=12)
+            linha.add(icone_menu(nome))
+            rotulo = texto(nome)
+            self.rotulos.append(rotulo)
+            linha.add(rotulo)
+            b.add(linha)
             self.botoes[nome] = b
             if nome == "Aparência":
                 nav.pack_end(b, False, False, 0)
@@ -117,6 +170,7 @@ class Fosforo(Gtk.Window):
         self.connect("size-allocate", self.redimensionar)
         self.connect("delete-event", self.sair)
         self.show_all()
+        self.adaptar()
         self.nova()
         if self.opcoes["foco"]:
             self.alternar_foco()
@@ -129,11 +183,20 @@ class Fosforo(Gtk.Window):
             GLib.idle_add(self.adaptar)
 
     def adaptar(self):
-        self.lateral.set_visible(not self.estreita and not self.em_foco)
-        self.titulo.set_visible(not self.estreita)
+        compacta = self.estreita or self.opcoes["compacta"]
+        self.lateral.set_visible(not self.em_foco)
+        self.lateral.set_size_request(64 if compacta else 200, -1)
+        for w in [self.grupo_sistema, *self.rotulos]:
+            w.set_visible(not compacta)
+        ctx = self.lateral.get_style_context()
+        (ctx.add_class if self.opcoes["densa"] else ctx.remove_class)("densa")
+        self.rodape.set_visible(not self.em_foco and self.opcoes["estado"])
 
     def alternar(self):
-        self.lateral.set_visible(not self.lateral.get_visible())
+        if self.estreita:
+            self.lateral.set_visible(not self.lateral.get_visible())
+        else:
+            self.compacta.set_active(not self.opcoes["compacta"])
 
     def redesenhar_pagina(self, stack, *_):
         # Invalide também as janelas filhas do VTE após o GTK mapear a página.
@@ -151,62 +214,132 @@ class Fosforo(Gtk.Window):
 
     def abrir(self, nome):
         self.paginas.set_visible_child_name(nome)
-        self.titulo.set_text(nome.upper())
         for key, b in self.botoes.items():
             ctx = b.get_style_context()
             (ctx.add_class if key == nome else ctx.remove_class)("ativo")
-        if self.estreita:
-            self.lateral.hide()
         if nome == "Terminal":
             self.focar()
         elif nome in sistema.CONSULTAS:
             self.paginas.get_visible_child().atualizar()
 
     def aparencia(self):
-        area = Gtk.ScrolledWindow()
-        col = caixa(True, 24, 32)
+        area = estilo(Gtk.ScrolledWindow(), "consulta")
+        col = caixa(True, 16, 26)
         area.add(col)
-        col.add(texto("Aparência", "titulo"))
-        previa = estilo(caixa(margem=16), "previa")
+        topo = caixa()
+        topo.pack_start(texto("Aparência", "titulo"), True, True, 0)
+        topo.add(botao("Ver terminal", lambda: self.abrir("Terminal"), classe="secundario"))
+        col.add(topo)
+        abas = estilo(caixa(espaco=2), "categorias")
+        col.add(abas)
+        self.amostra_fundo = caixa(True, 6)
+        self.amostra_fundo.set_size_request(-1, 114)
+        self.amostra_fundo.connect("draw", self.fundo.desenhar)
         self.exemplo = texto("")
         self.exemplo.set_ellipsize(Pango.EllipsizeMode.END)
-        self.exemplo.set_hexpand(True)
-        previa.add(self.exemplo)
-        col.add(previa)
-        col.add(texto("COR DE DESTAQUE", "meta"))
-        self.nome_cor = texto("", "luz")
+        self.exemplo.set_margin_top(12)
+        self.exemplo.set_margin_start(16)
+        self.amostra_fundo.pack_start(self.exemplo, True, True, 0)
+        linha = caixa()
+        linha.connect("draw", self.previa_comando)
+        self.prompt_previa = texto("")
+        self.prompt_previa.set_margin_start(16)
+        self.prompt_previa.set_margin_top(6)
+        self.prompt_previa.set_margin_bottom(6)
+        linha.add(self.prompt_previa)
+        self.amostra_fundo.add(linha)
+        col.add(self.amostra_fundo)
+        self.secoes = Gtk.Stack(hhomogeneous=False, vhomogeneous=False)
+        col.add(self.secoes)
+        self.categorias = {}
+
+        def selecionar(nome):
+            self.secoes.set_visible_child_name(nome)
+            self.amostra_fundo.set_visible(nome != "Resumo")
+            for chave, b in self.categorias.items():
+                ctx = b.get_style_context()
+                (ctx.add_class if chave == nome else ctx.remove_class)("ativo")
+            area.get_vadjustment().set_value(0)
+
+        for nome, montar in (("Geral", self.controles_gerais), ("Cores", self.controles_cores),
+                            ("Tipografia", self.controles_fonte), ("Fundo", self.controles_fundo),
+                            ("Resumo", self.controles_ficha)):
+            b = botao(nome, lambda n=nome: selecionar(n), classe="categoria")
+            abas.add(b)
+            self.categorias[nome] = b
+            grupo = caixa(True, 14)
+            self.secoes.add_named(grupo, nome)
+            montar(grupo)
+        self.secoes.show_all()
+        selecionar("Geral")
+        self.aviso = texto("", "subtexto")
+        self.aviso.set_line_wrap(True)
+        col.add(self.aviso)
+        return area
+
+    def opcao(self, col, nome, controle):
+        linha = estilo(caixa(), "opcao")
+        rotulo = texto(nome)
+        rotulo.set_line_wrap(True)
+        linha.pack_start(rotulo, True, True, 0)
+        controle.get_accessible().set_name(nome)
+        controle.set_valign(Gtk.Align.CENTER)
+        linha.add(controle)
+        col.add(linha)
+        return controle
+
+    def interruptor(self, col, nome, chave):
+        controle = Gtk.Switch(active=self.opcoes[chave])
+        controle.connect("notify::active", lambda w, _: self.configurar(chave, w.get_active()))
+        return self.opcao(col, nome, controle)
+
+    def controle_escala(self, col, nome, chave):
+        controle = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
+        controle.set_size_request(200, -1)
+        controle.set_value_pos(Gtk.PositionType.RIGHT)
+        controle.set_value(self.opcoes[chave])
+        controle.connect("format-value", lambda _, v: f"{v:.0f}%")
+        controle.connect("value-changed", lambda w: self.configurar(chave, round(w.get_value())))
+        return self.opcao(col, nome, controle)
+
+    def controles_cores(self, col):
+        self.nome_cor = texto("", "secao")
         col.add(self.nome_cor)
-        cores = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=8,
+        cores = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=4,
                             min_children_per_line=1, max_children_per_line=7, homogeneous=True)
         self.amostras = {}
         for nome in tema.CORES:
             b = botao(nome, lambda n=nome: self.selecionar(n), classe="amostra")
             b.set_name(nome)
-            b.set_tooltip_text(nome)
-            b.set_size_request(40, 40)
-            b.set_halign(Gtk.Align.START)
+            b.set_size_request(32, 32)
+            b.set_halign(Gtk.Align.CENTER)
             self.amostras[nome] = b
-            cores.add(b)
+            grupo = caixa(True, 6)
+            grupo.add(b)
+            grupo.add(Gtk.Label(label=nome))
+            cores.add(grupo)
         col.add(cores)
-        self.percentual = texto("")
-        col.add(self.percentual)
-        self.escala = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
-        self.escala.get_accessible().set_name("Brilho ambiente")
-        self.escala.set_draw_value(False)
-        self.escala.set_value(self.brilho)
-        self.escala.connect("value-changed", lambda *_: self.aplicar())
-        col.add(self.escala)
-        self.controles_fonte(col)
-        self.controles_fundo(col)
-        self.controles_ficha(col)
-        self.aviso = texto("")
-        self.aviso.set_line_wrap(True)
-        col.add(self.aviso)
-        return area
+        self.personalizada = Gtk.ColorButton()
+        self.personalizada.props.use_alpha = False
+        self.personalizada.connect("color-set", self.escolher_cor)
+        self.opcao(col, "Cor personalizada", self.personalizada)
+        self.escala = self.controle_escala(col, "Brilho ambiente", "brilho")
+        self.controle_escala(col, "Iluminação do comando", "faixa")
+
+    def escolher_cor(self, controle):
+        c = controle.get_rgba()
+        rgb = (c.red, c.green, c.blue)
+        luminosidade = sum(p * (v/12.92 if v <= .04045 else ((v+.055)/1.055)**2.4)
+                           for p, v in zip((.2126, .7152, .0722), rgb))
+        if luminosidade < .24:
+            self.aplicar(False)
+            self.aviso.set_text("Escolha uma cor mais clara para manter o contraste com o grafite.")
+            return
+        self.selecionar("#" + "".join(f"{round(x*255):02X}" for x in rgb))
 
     def controles_fonte(self, col):
         grupo = caixa(True, 12)
-        grupo.add(texto("FONTE E ESTILO DO TERMINAL", "meta"))
+        grupo.add(texto("Fonte do terminal", "secao"))
         self.seletor_fonte = Gtk.FontButton(title="Fonte e estilo do terminal")
         self.seletor_fonte.set_level(Gtk.FontChooserLevel.STYLE | Gtk.FontChooserLevel.SIZE)
         self.seletor_fonte.set_preview_text("~  $  ls  ·  Documentos  0O  1Il  {}  []")
@@ -276,13 +409,14 @@ class Fosforo(Gtk.Window):
         atributos.insert(Pango.attr_font_desc_new(fonte))
         self.amostra_fonte.set_attributes(atributos)
         self.exemplo.set_attributes(atributos)
+        self.prompt_previa.set_attributes(atributos)
         for term in self.terminais:
             term.set_font(fonte)
         if not inicial:
             self.gravar()
 
     def controles_fundo(self, col):
-        col.add(texto("FUNDO DO TERMINAL", "meta"))
+        col.add(texto("Imagem do terminal", "secao"))
         linha = caixa()
         linha.add(botao("Escolher imagem", self.escolher_imagem, classe="principal"))
         linha.add(botao("Remover", lambda: self.imagem(""), classe="nav"))
@@ -291,53 +425,31 @@ class Fosforo(Gtk.Window):
         self.nome_imagem.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
         col.add(self.nome_imagem)
         self.imagem(self.opcoes["imagem"], inicial=True)
-        self.amostra_fundo = caixa(margem=16)
-        self.amostra_fundo.set_size_request(-1, 112)
-        self.amostra_fundo.connect("draw", self.fundo.desenhar)
-        self.amostra_fundo.add(texto("~  $  █", "luz"))
-        col.add(self.amostra_fundo)
-
-        def escala(chave, titulo):
-            grupo = caixa(True)
-            rotulo = texto("")
-            controle = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
-            controle.get_accessible().set_name(titulo)
-            controle.set_draw_value(False)
-            controle.set_value(self.opcoes[chave])
-
-            def mudar(*_):
-                valor = round(controle.get_value())
-                rotulo.set_text(f"{titulo}     {valor}%")
-                if valor != self.opcoes[chave]:
-                    self.configurar(chave, valor)
-
-            mudar()
-            controle.connect("value-changed", mudar)
-            grupo.add(rotulo)
-            grupo.add(controle)
-            col.add(grupo)
-            return controle
-
-        self.transparencia = escala("transparencia", "Transparência do fundo")
+        self.controle_escala(col, "Visibilidade da imagem", "opacidade")
+        self.transparencia = self.controle_escala(col, "Transparência do fundo", "transparencia")
         if not self.composicao:
             aviso = texto("⚠ A sessão gráfica atual não oferece transparência.")
             aviso.set_line_wrap(True)
             col.add(aviso)
-        self.vidro = Gtk.CheckButton(label="Vidro fosco")
-        self.vidro.set_active(self.opcoes["vidro"])
-        col.add(self.vidro)
-        self.intensidade = escala("intensidade", "Intensidade do vidro")
+        self.vidro = self.interruptor(col, "Vidro fosco", "vidro")
+        self.intensidade = self.controle_escala(col, "Intensidade do vidro", "intensidade")
         self.intensidade.set_sensitive(self.opcoes["vidro"])
-        self.vidro.connect("toggled", lambda w: self.configurar("vidro", w.get_active()))
-        col.add(texto("AO INICIAR", "meta"))
+
+    def controles_gerais(self, col):
+        col.add(texto("Interface", "secao"))
         self.inicial = Gtk.ComboBoxText()
         self.inicial.get_accessible().set_name("Modo ao iniciar")
         self.inicial.append_text("Padrão · interface completa")
         self.inicial.append_text("Foco · somente terminal")
         self.inicial.set_active(int(self.opcoes["foco"]))
         self.inicial.connect("changed", lambda w: self.configurar("foco", w.get_active() == 1))
-        col.add(self.inicial)
-        col.add(botao("Entrar no modo Foco · F11", self.alternar_foco, classe="principal"))
+        self.opcao(col, "Ao iniciar", self.inicial)
+        self.compacta = self.interruptor(col, "Barra lateral somente com ícones", "compacta")
+        self.interruptor(col, "Reduzir espaço entre itens do menu", "densa")
+        self.interruptor(col, "Mostrar barra de estado", "estado")
+        self.interruptor(col, "Mostrar resumo na primeira aba", "ficha")
+        atalhos = Gtk.Expander(label="Atalhos do terminal")
+        col.add(atalhos)
         ajuda = texto("F11 volta aos menus. Os atalhos funcionam nos dois modos.\n"
                       "Ctrl+Shift+T  ·  Nova aba\n"
                       "Ctrl+Tab  ·  Próxima aba     Ctrl+Shift+Tab  ·  Aba anterior\n"
@@ -345,16 +457,14 @@ class Fosforo(Gtk.Window):
                       "Ctrl+Shift+↓  ·  Dividir abaixo\n"
                       "Ctrl+Shift+P  ·  Alternar painel")
         ajuda.set_line_wrap(True)
-        col.add(ajuda)
+        ajuda.set_margin_top(10)
+        atalhos.add(ajuda)
 
     def controles_ficha(self, col):
-        col.add(texto("RESUMO DO SISTEMA  ·  CTRL + SHIFT + I", "meta"))
-        inicio = Gtk.CheckButton(label="Mostrar ao iniciar o Fósforo")
-        inicio.set_active(self.opcoes["ficha"])
-        inicio.connect("toggled", lambda b: self.configurar("ficha", b.get_active()))
-        col.add(inicio)
         self.previa_ficha = estilo(caixa(True, 0), "leitura")
         col.add(self.previa_ficha)
+        self.controle_escala(col, "Tamanho do retrato", "tamanho_retrato")
+        col.add(texto("Informações exibidas", "secao"))
         campos = Gtk.Grid(column_spacing=12, row_spacing=8)
         col.add(campos)
         self.campos = {}
@@ -443,6 +553,16 @@ class Fosforo(Gtk.Window):
 
     def configurar(self, chave, valor):
         self.opcoes[chave] = valor
+        if chave == "brilho":
+            self.aplicar()
+            return
+        if chave in ("compacta", "densa", "estado"):
+            self.adaptar()
+        if chave == "tamanho_retrato":
+            self.atualizar_fichas()
+        if chave == "faixa":
+            for term in self.terminais:
+                term.queue_draw()
         self.intensidade.set_sensitive(self.opcoes["vidro"])
         self.amostra_fundo.queue_draw()
         self.abas.queue_draw()
@@ -455,14 +575,12 @@ class Fosforo(Gtk.Window):
 
     def alternar_foco(self):
         self.em_foco = not self.em_foco
-        if self.em_foco:
-            self.menu_anterior = self.lateral.get_visible()
         self.abrir("Terminal")
         self.busca.hide()
-        for w in (self.get_titlebar(), self.barra, self.estado):
+        for w in (self.get_titlebar(), self.barra):
             w.set_visible(not self.em_foco)
         self.abas.set_show_tabs(not self.em_foco)
-        self.lateral.set_visible(not self.em_foco and self.menu_anterior and not self.estreita)
+        self.adaptar()
         self.focar()
 
     def selecionar(self, nome):
@@ -473,12 +591,18 @@ class Fosforo(Gtk.Window):
         self.brilho = round(self.escala.get_value())
         self.provedor.load_from_data(tema.css(self.cor, self.brilho).encode())
         ansi = tema.paleta_ansi(self.cor)
+        self.prompt_previa.set_markup(
+            f'<span foreground="{ansi[14]}">~</span>  <span foreground="{ansi[11]}">$</span>  '
+            f'<span foreground="{ansi[14]}">█</span>')
         self.exemplo.set_markup(
             f'<span foreground="{ansi[14]}">~</span>  <span foreground="{ansi[11]}">$</span>  '
-            f'<span foreground="{tema.TEXTO_TERMINAL}">ls</span> <span foreground="{ansi[14]}">█</span>'
+            f'<span foreground="{tema.TEXTO_TERMINAL}">ls</span>'
             f'\n<span foreground="{ansi[4]}" weight="bold">Documentos   Imagens</span>')
-        self.nome_cor.set_text(f"{self.cor}  ·  {tema.CORES[self.cor]}")
-        self.percentual.set_text(f"Brilho ambiente     {self.brilho}%")
+        valor = tema.destaque(self.cor)
+        self.nome_cor.set_text("Cor de destaque  ·  " + valor)
+        cor = Gdk.RGBA()
+        cor.parse(valor)
+        self.personalizada.set_rgba(cor)
         for nome, b in self.amostras.items():
             b.set_label("✓" if nome == self.cor else "")
             b.get_accessible().set_name(nome + (" selecionada" if nome == self.cor else ""))
@@ -496,7 +620,7 @@ class Fosforo(Gtk.Window):
             return cor
 
         fundo = rgba(tema.FUNDO_TERMINAL)
-        destaque = rgba(tema.CORES[self.cor])
+        destaque = rgba(tema.destaque(self.cor))
         term.set_colors(rgba(tema.TEXTO_TERMINAL), fundo,
                         [rgba(valor) for valor in tema.paleta_ansi(self.cor)])
         term.set_color_cursor(destaque)
@@ -561,7 +685,16 @@ class Fosforo(Gtk.Window):
         margem = min(8, altura // 2)
         topo = y - margem
         base = y + linhas * altura + margem
-        raio = min(12, largura / 2)
+        centro = padding.top + (linha + .5) * altura
+        extenso = linhas > 1 and linhas >= term.get_row_count() * .5
+        return self.pintar_faixa(cr, largura, topo, base, linhas, altura, centro, extenso)
+
+    def previa_comando(self, widget, cr):
+        altura = widget.get_allocated_height()
+        return self.pintar_faixa(cr, widget.get_allocated_width(), 0, altura, 1, altura, altura/2, False)
+
+    def pintar_faixa(self, cr, largura, topo, base, linhas, altura, centro, extenso):
+        raio = min(12, largura / 2, (base-topo)/2)
         cr.save()
         cr.new_sub_path()
         for x, cy, a in ((largura-raio, topo+raio, -1), (largura-raio, base-raio, 0),
@@ -569,9 +702,8 @@ class Fosforo(Gtk.Window):
             cr.arc(x, cy, raio, a*pi/2, (a+1)*pi/2)
         cr.close_path()
         cor = Gdk.RGBA()
-        cor.parse(tema.CORES[self.cor])
-        extenso = linhas > 1 and linhas >= term.get_row_count() * .5
-        intensidade = self.brilho / 100
+        cor.parse(tema.destaque(self.cor))
+        intensidade = self.opcoes["faixa"] / 100
         if linhas == 1:
             gradiente = cairo.LinearGradient(0, topo, largura*.36, topo+largura*.25)
         else:
@@ -588,9 +720,8 @@ class Fosforo(Gtk.Window):
         cr.stroke_preserve()
         if linhas > 1:
             cr.clip()
-            centro = padding.top + (linha + .5) * altura
             luz = cairo.RadialGradient(0, centro, 0, 0, centro, altura * 3)
-            luz.add_color_stop_rgba(0, *rgb, .15 * self.brilho / 100)
+            luz.add_color_stop_rgba(0, *rgb, .15 * self.opcoes["faixa"] / 100)
             luz.add_color_stop_rgba(1, *rgb, 0)
             cr.set_source(luz)
             cr.paint()
@@ -608,8 +739,8 @@ class Fosforo(Gtk.Window):
         col = caixa(True, 16, 24)
         area.add(col)
         estilo(area, "consulta")
-        col.add(texto(nome, "titulo"))
         linha = caixa()
+        linha.pack_start(texto(nome, "titulo"), True, True, 0)
         opcoes = Gtk.ComboBoxText()
         opcoes.append_text("Visão geral")
         for chave in sistema.CONSULTAS[nome]:
@@ -629,9 +760,9 @@ class Fosforo(Gtk.Window):
         view = Gtk.TextView(editable=False, left_margin=16, top_margin=16, bottom_margin=16)
         scroll.add(view)
 
-        def executar_apt_confirmado(acao, alvo):
+        def executar_pacote_confirmado(acao, alvo):
             try:
-                args = sistema.comando_apt(acao, alvo)
+                args = sistema.comando_pacote(acao, alvo)
             except ValueError as erro:
                 if painel.get_visible():
                     painel.resumo.set_text(f"⚠ {erro}")
@@ -650,7 +781,8 @@ class Fosforo(Gtk.Window):
             if self.confirmar(f"{acao} dados?", detalhe, acao):
                 self.nova(["/usr/bin/python3", str(Path(volume.__file__).resolve()), acao])
 
-        painel = Painel(lambda alvo: executar_apt_confirmado("Atualizar", alvo), operar_volume)
+        painel = Painel(lambda alvo: executar_pacote_confirmado("Atualizar", alvo), operar_volume,
+                        armazenamento=nome == "Armazenamento")
         for bloco in (scroll, painel):
             col.pack_start(bloco, True, True, 0)
             bloco.show_all()
@@ -658,7 +790,7 @@ class Fosforo(Gtk.Window):
         buffer = view.get_buffer()
         versao = 0
 
-        def atualizar(*_, executar_apt=False):
+        def atualizar(*_, executar_pacote=False):
             nonlocal versao
             versao += 1
             pedido = versao
@@ -675,9 +807,9 @@ class Fosforo(Gtk.Window):
             for w in (label, entrada):
                 w.set_visible(campo)
             if operacao:
-                buffer.set_text("Informe um pacote. Revise a operação antes de autorizar o APT.")
-                if executar_apt:
-                    executar_apt_confirmado(chave, valor)
+                buffer.set_text(f"Informe um pacote. Revise a operação antes de autorizar o {sistema.GERENCIADOR}.")
+                if executar_pacote:
+                    executar_pacote_confirmado(chave, valor)
                 return
             if geral:
                 painel.resumo.set_text("Consultando…")
@@ -703,7 +835,7 @@ class Fosforo(Gtk.Window):
             threading.Thread(target=executar, daemon=True).start()
 
         area.atualizar = atualizar
-        consultar = botao("Consultar", lambda: atualizar(executar_apt=True), classe="principal")
+        consultar = botao("Consultar", lambda: atualizar(executar_pacote=True), classe="secundario")
         linha.add(consultar)
         entrada.connect("activate", lambda *_: consultar.clicked())
         opcoes.connect("changed", atualizar)
@@ -711,17 +843,14 @@ class Fosforo(Gtk.Window):
 
     def console(self):
         col = caixa(True, 0)
-        self.barra = barra = caixa(margem=8)
+        self.barra = barra = caixa(espaco=0)
         self.caminho = texto("", "meta")
         self.caminho.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
-        barra.pack_start(self.caminho, True, True, 8)
         barra.add(botao("Resumo do sistema · Ctrl Shift I", self.alternar_ficha, "dialog-information"))
-        barra.add(botao("Modo Foco · F11", self.alternar_foco, "view-fullscreen"))
         barra.add(botao("Pesquisar · Ctrl Shift F", self.pesquisar, "edit-find"))
         barra.add(botao("Dividir à direita · Ctrl+Shift+→", lambda: self.dividir(False), "view-dual"))
         barra.add(botao("Dividir abaixo · Ctrl+Shift+↓", lambda: self.dividir(True), "go-bottom"))
         barra.add(botao("Fechar painel", self.fechar, "window-close"))
-        col.add(barra)
         self.busca = caixa(margem=8)
         self.busca.set_no_show_all(True)
         self.termo = Gtk.SearchEntry(placeholder_text="Pesquisar no painel ativo")
@@ -736,11 +865,22 @@ class Fosforo(Gtk.Window):
             w.show_all()
         col.add(self.busca)
         self.abas = Gtk.Notebook(scrollable=True)
+        nova = botao("Nova aba · Ctrl+Shift+T", self.nova, "list-add")
+        self.abas.set_action_widget(nova, Gtk.PackType.START)
+        self.abas.set_action_widget(barra, Gtk.PackType.END)
+        nova.show_all()
+        barra.show_all()
         self.abas.connect("switch-page", lambda *_: GLib.idle_add(self.focar))
         col.pack_start(self.abas, True, True, 0)
         self.estado = texto("", "meta")
-        self.estado.set_margin_start(16)
-        col.pack_end(self.estado, False, False, 12)
+        self.rodape = estilo(caixa(espaco=16), "rodape")
+        self.rodape.add(texto("●", "luz"))
+        self.shell_atual = texto("", "meta")
+        self.rodape.add(self.shell_atual)
+        self.rodape.pack_start(self.caminho, True, True, 0)
+        self.estado.set_ellipsize(Pango.EllipsizeMode.END)
+        self.rodape.add(self.estado)
+        col.pack_end(self.rodape, False, False, 0)
         return col
 
     def pagina(self):
@@ -762,14 +902,15 @@ class Fosforo(Gtk.Window):
         except OSError:
             local = str(Path.home())
         self.caminho.set_text(local)
-        self.estado.set_text(f"●  {Path(self.shell).name}    /    UTF-8    /    {term.get_column_count()} × {term.get_row_count()}")
+        self.shell_atual.set_text(self.nome_aba(term.comando))
+        self.estado.set_text(f"UTF-8    {term.get_column_count()} × {term.get_row_count()}")
         if term.erro:
             self.estado.set_text("⚠ " + term.erro)
 
     def nome_aba(self, comando):
         if not comando:
             return Path(self.shell).name
-        return "Disco" if comando[0] == "/usr/bin/python3" else "APT"
+        return "Disco" if comando[0] == "/usr/bin/python3" else sistema.GERENCIADOR
 
     def criar(self, pagina, comando=None):
         term = Vte.Terminal()
