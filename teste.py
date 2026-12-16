@@ -24,6 +24,18 @@ class Testes(unittest.TestCase):
             self.assertTrue(tema.salvar("Lavanda", 35))
             self.assertEqual(tema.carregar(), ("Lavanda", 35))
 
+    def test_privacidade(self):
+        with tempfile.TemporaryDirectory() as pasta, patch.object(tema, "ARQUIVO", Path(pasta)/"novo"/"prefs"):
+            self.assertFalse(tema.preferencias()["privado"])
+            self.assertTrue(tema.salvar("Gelo", 50, privado=True))
+            self.assertTrue(tema.preferencias()["privado"])
+            self.assertEqual(tema.ARQUIVO.stat().st_mode & 0o077, 0)
+            self.assertEqual(tema.ARQUIVO.parent.stat().st_mode & 0o077, 0)
+            with patch("tema.os.replace", side_effect=OSError):
+                self.assertFalse(tema.salvar("Menta", 50))
+            self.assertEqual(list(tema.ARQUIVO.parent.iterdir()), [tema.ARQUIVO])
+            self.assertTrue(tema.preferencias()["privado"])
+
     def test_migracao_visual(self):
         with tempfile.TemporaryDirectory() as pasta, patch.object(tema, "ARQUIVO", Path(pasta)/"prefs"):
             tema.salvar("Damasco", 79)
@@ -154,6 +166,22 @@ class VolumeDados(unittest.TestCase):
         self.mapa = Path("/dev/mapper/luks-exemplo")
         self.montado = volume.FECHAR, self.bruto, self.mapa
         self.aberto = volume.MONTAR, self.bruto, self.mapa
+
+    def test_perfil_privado(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(volume, "PERFIL", Path(d)/"perfil"):
+            arquivo = volume.PERFIL
+            arquivo.write_text('{"luks":"00000000-0000-0000-0000-000000000001",'
+                               '"ext4":"00000000-0000-0000-0000-000000000002","mapa":"luks-exemplo"}')
+            arquivo.chmod(0o600)
+            self.assertEqual(volume.perfil()["mapa"], "luks-exemplo")
+            with patch("volume.saida", return_value="{}"):
+                self.assertRaisesRegex(ValueError, "mudou", volume.verificar, {"mapa": "outro"})
+            arquivo.chmod(0o644)
+            self.assertRaises(ValueError, volume.perfil)
+            arquivo.chmod(0o600)
+            arquivo.rename(Path(d)/"outro")
+            arquivo.symlink_to("outro")
+            self.assertRaises(OSError, volume.perfil)
 
     def test_identidade(self):
         p = {"luks": "fora", "ext4": "dentro", "mapa": self.mapa.name}

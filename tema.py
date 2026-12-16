@@ -41,6 +41,8 @@ def paleta_ansi(cor):
 
 PADRAO = dict(cor="Menta", brilho=50, transparencia=0, vidro=False,
               intensidade=50, imagem="", foco=False, fonte="Monospace 11",
+              privado=False, ocultar_usuario=False, ocultar_maquina=False, abreviar_pasta=False,
+              copia_temporaria=False, bloquear_logs=False, sem_rolagem=False,
               animar_cursor=True, compacta=False, densa=False, estado=True, faixa=50, opacidade=28,
               tamanho_retrato=60, ficha=True, retrato="", campos="Sistema,Kernel,Shell,Processador,Memória,Ligado")
 
@@ -78,14 +80,20 @@ def carregar():
 
 
 def salvar(cor, brilho, **extras):
+    temporario = None
     try:
-        ARQUIVO.parent.mkdir(parents=True, exist_ok=True)
+        ARQUIVO.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile("w", dir=ARQUIVO.parent, delete=False) as f:
+            temporario = Path(f.name)
             json.dump(dict(cor=cor, brilho=brilho, **extras), f)
-        os.replace(f.name, ARQUIVO)
+        os.replace(temporario, ARQUIVO)
+        temporario = None
         return True
     except OSError:
         return False
+    finally:
+        if temporario:
+            temporario.unlink(missing_ok=True)
 
 
 def css(cor, brilho):

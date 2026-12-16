@@ -119,6 +119,9 @@ class Fosforo(Gtk.Window):
         self.provedor = Gtk.CssProvider()
         Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self.provedor, 800)
         self.terminais = {}
+        self.copia_privada = None
+        self.expiracao = None
+        self.connect("destroy", self.descartar_copia)
         self.connect("destroy", lambda *_: self.terminais.clear())
         self.sessao = 0
         self.shell = os.getenv("SHELL") or pwd.getpwuid(os.getuid()).pw_shell or "/bin/sh"
@@ -237,7 +240,10 @@ class Fosforo(Gtk.Window):
         topo.add(botao("Ver terminal", lambda: self.abrir("Terminal"), classe="secundario"))
         col.add(topo)
         abas = estilo(caixa(espaco=2), "categorias")
-        col.add(abas)
+        navegacao = Gtk.ScrolledWindow()
+        navegacao.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
+        navegacao.add(abas)
+        col.add(navegacao)
         self.amostra_fundo = caixa(True, 6)
         self.amostra_fundo.set_size_request(-1, 114)
         self.amostra_fundo.connect("draw", self.fundo.desenhar)
@@ -261,7 +267,7 @@ class Fosforo(Gtk.Window):
 
         def selecionar(nome):
             self.secoes.set_visible_child_name(nome)
-            self.amostra_fundo.set_visible(nome != "Resumo")
+            self.amostra_fundo.set_visible(nome not in ("Resumo", "Privacidade"))
             for chave, b in self.categorias.items():
                 ctx = b.get_style_context()
                 (ctx.add_class if chave == nome else ctx.remove_class)("ativo")
@@ -269,7 +275,7 @@ class Fosforo(Gtk.Window):
 
         for nome, montar in (("Geral", self.controles_gerais), ("Cores", self.controles_cores),
                             ("Tipografia", self.controles_fonte), ("Fundo", self.controles_fundo),
-                            ("Resumo", self.controles_ficha)):
+                            ("Resumo", self.controles_ficha), ("Privacidade", self.controles_privacidade)):
             b = botao(nome, lambda n=nome: selecionar(n), classe="categoria")
             abas.add(b)
             self.categorias[nome] = b
@@ -467,6 +473,27 @@ class Fosforo(Gtk.Window):
         ajuda.set_margin_top(10)
         atalhos.add(ajuda)
 
+    def controles_privacidade(self, col):
+        self.modo_privado = self.interruptor(col, "Modo privado", "privado")
+        dica = texto("Oculta nome, computador, retrato e caminho no rodapé, bloqueia os registros "
+                     "e limita novas cópias a 60 segundos. As preferências individuais são preservadas.", "subtexto")
+        dica.set_line_wrap(True)
+        col.add(dica)
+        self.privacidade = caixa(True, 12)
+        col.add(self.privacidade)
+        for nome, chave in (("Ocultar usuário no resumo", "ocultar_usuario"),
+                            ("Ocultar computador no resumo", "ocultar_maquina"),
+                            ("Abreviar pasta pessoal com ~", "abreviar_pasta"),
+                            ("Limitar novas cópias a 60 segundos", "copia_temporaria"),
+                            ("Bloquear consultas de registros", "bloquear_logs")):
+            self.interruptor(self.privacidade, nome, chave)
+        self.privacidade.set_sensitive(not self.opcoes["privado"])
+        self.interruptor(col, "Sem histórico de rolagem nos novos painéis", "sem_rolagem")
+        aviso = texto("A saída dos comandos, o histórico do shell, o papel de parede e cópias "
+                      "guardadas por outros aplicativos continuam fora deste controle.", "subtexto")
+        aviso.set_line_wrap(True)
+        col.add(aviso)
+
     def controles_ficha(self, col):
         self.previa_ficha = estilo(caixa(True, 0), "leitura")
         col.add(self.previa_ficha)
@@ -565,7 +592,14 @@ class Fosforo(Gtk.Window):
             return
         if chave in ("compacta", "densa", "estado"):
             self.adaptar()
-        if chave == "tamanho_retrato":
+        if chave in ("privado", "abreviar_pasta"):
+            self.status()
+        if chave == "privado":
+            self.privacidade.set_sensitive(not valor)
+        if chave in ("privado", "bloquear_logs"):
+            for nome in ("Registros", "Serviços"):
+                self.paginas.get_child_by_name(nome).limpar()
+        if chave in ("privado", "ocultar_usuario", "ocultar_maquina", "tamanho_retrato"):
             self.atualizar_fichas()
         if chave == "animar_cursor":
             for term in self.terminais:
@@ -826,11 +860,28 @@ class Fosforo(Gtk.Window):
         buffer = view.get_buffer()
         versao = 0
 
+        def limpar():
+            nonlocal versao
+            versao += 1
+            buffer.set_text("")
+            entrada.set_text("")
+            painel.busca.set_text("")
+            painel.carregar([], "")
+
+        area.limpar = limpar
+
         def atualizar(*_, executar_pacote=False):
             nonlocal versao
             versao += 1
             pedido = versao
             chave = opcoes.get_active_text()
+            registros = nome == "Registros" or (nome == "Serviços" and chave == "Erros recentes")
+            if registros and (self.opcoes["privado"] or self.opcoes["bloquear_logs"]):
+                limpar()
+                painel.hide()
+                scroll.show()
+                buffer.set_text("Consulta bloqueada em Aparência → Privacidade.")
+                return
             geral = chave == "Visão geral"
             painel.set_visible(geral)
             scroll.set_visible(not geral)
@@ -938,10 +989,43 @@ class Fosforo(Gtk.Window):
         if self.pagina() and self.pagina().ativo == term:
             self.botao_copiar.set_sensitive(term.get_has_selection())
 
+    def descartar_copia(self, *_):
+        if self.expiracao:
+            GLib.source_remove(self.expiracao)
+            self.expiracao = None
+        dono, self.copia_privada = self.copia_privada, None
+        if dono:
+            dono.destroy()
+        return GLib.SOURCE_REMOVE
+
+    def copiar_temporariamente(self, trecho):
+        # Soltar apenas a nossa seleção, sem apagar uma cópia posterior de outro aplicativo.
+        self.descartar_copia()
+        dono = Gtk.Invisible.new()
+        dono.realize()
+        for alvo in ("UTF8_STRING", "text/plain;charset=utf-8", "text/plain", "STRING"):
+            Gtk.selection_add_target(dono, Gdk.SELECTION_CLIPBOARD, Gdk.Atom.intern(alvo, False), 0)
+        dono.connect("selection-get", lambda _, dados, *_args: dados.set_text(trecho, -1))
+        if not Gtk.selection_owner_set(dono, Gdk.SELECTION_CLIPBOARD, Gdk.CURRENT_TIME):
+            dono.destroy()
+            return False
+        self.copia_privada = dono
+        self.expiracao = GLib.timeout_add_seconds(60, self.descartar_copia)
+        return True
+
     def copiar(self, term):
         if not term.get_has_selection():
             self.estado.set_text("Selecione um trecho para copiar")
             return
+        temporaria = self.opcoes["privado"] or self.opcoes["copia_temporaria"]
+        if temporaria:
+            trecho = term.get_text_selected(Vte.Format.TEXT) if hasattr(term, "get_text_selected") else None
+            if trecho and self.copiar_temporariamente(trecho):
+                self.estado.set_text("Cópia temporária · 60 s")
+            else:
+                self.estado.set_text("Cópia temporária indisponível")
+            return
+        self.descartar_copia()
         if hasattr(term, "get_text_selected"):
             trecho = term.get_text_selected(Vte.Format.TEXT)
             if not trecho:
@@ -987,6 +1071,10 @@ class Fosforo(Gtk.Window):
         except OSError:
             local = str(Path.home())
         self.atualizar_copia(term)
+        if self.opcoes["privado"]:
+            local = "Modo privado"
+        elif self.opcoes["abreviar_pasta"] and Path(local).is_relative_to(Path.home()):
+            local = str(Path("~") / Path(local).relative_to(Path.home()))
         self.caminho.set_text(local)
         self.shell_atual.set_text(self.nome_aba(term.comando))
         self.estado.set_text(f"UTF-8    {term.get_column_count()} × {term.get_row_count()}")
@@ -1012,7 +1100,7 @@ class Fosforo(Gtk.Window):
         term.connect("destroy", lambda *_: self.terminais.pop(term, None))
         pagina.ativo = term
         term.set_font(self.fonte)
-        term.set_scrollback_lines(10000)
+        term.set_scrollback_lines(0 if self.opcoes["sem_rolagem"] else 10000)
         term.set_cursor_shape(Vte.CursorShape.BLOCK)
         term.set_cursor_blink_mode(Vte.CursorBlinkMode.OFF)
         term.search_set_wrap_around(True)

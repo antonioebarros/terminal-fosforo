@@ -4,6 +4,7 @@ import json
 import os
 import pwd
 import re
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -22,8 +23,25 @@ def exigir(condicao, mensagem):
         raise ValueError(mensagem)
 
 
+def abrir_perfil():
+    fd = os.open(PERFIL, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        dados = os.fstat(fd)
+        exigir(stat.S_ISREG(dados.st_mode) and dados.st_uid == os.getuid()
+               and not dados.st_mode & 0o077, "O perfil LUKS deve ser um arquivo privado do usuário (600).")
+        return os.fdopen(fd, encoding="utf-8")
+    except (OSError, ValueError):
+        os.close(fd)
+        raise
+
+
 def perfil():
-    p = json.loads(PERFIL.read_text())
+    with abrir_perfil() as arquivo:
+        texto = arquivo.read(4097)
+    exigir(len(texto) <= 4096, "Perfil LUKS muito longo.")
+    p = json.loads(texto)
+    exigir(isinstance(p, dict) and all(isinstance(p.get(k), str) for k in ("luks", "ext4", "mapa")),
+           "Perfil LUKS incompleto.")
     for chave in ("luks", "ext4"):
         exigir(str(UUID(p[chave])) == p[chave], "UUID inválido no perfil.")
     exigir(re.fullmatch(r"luks-[a-zA-Z0-9_-]+", p["mapa"]), "Mapeamento inválido.")
@@ -53,10 +71,11 @@ def saida(*args):
     return subprocess.check_output(args, text=True, timeout=15, stdin=subprocess.DEVNULL)
 
 
-def verificar():
+def verificar(esperado=None):
     dados = saida("/usr/bin/lsblk", "-blJ", "-o",
                   "NAME,PKNAME,TYPE,FSTYPE,UUID,LABEL,MOUNTPOINTS")
     p = perfil()
+    exigir(esperado is None or p == esperado, "O perfil LUKS mudou. Consulte novamente.")
     d, estado = identificar(p, json.loads(dados)["blockdevices"])
     bruto = Path("/dev/disk/by-uuid")/p["luks"]
     mapa = Path("/dev/mapper")/p["mapa"]
@@ -112,8 +131,8 @@ def sudo(*args):
     subprocess.run(["/usr/bin/sudo", *args], check=True)
 
 
-def executar(acao):
-    estado, bruto, mapa = verificar()
+def executar(acao, esperado=None):
+    estado, bruto, mapa = verificar(esperado)
     if acao == BLOQUEAR:
         exigir(estado == MONTAR, "O disco precisa estar desmontado.")
     else:
@@ -121,32 +140,35 @@ def executar(acao):
     if acao == FECHAR:
         livre()
     sudo("-v")
-    exigir(verificar() == (estado, bruto, mapa), "O estado mudou durante a autorização.")
+    exigir(verificar(esperado) == (estado, bruto, mapa), "O estado mudou durante a autorização.")
     if acao == ABRIR:
         sudo("/usr/sbin/cryptsetup", "open", "--type", "luks", str(bruto), mapa.name)
         subprocess.run(["/usr/bin/udevadm", "settle", "--timeout=10"], check=True)
     if acao in (MONTAR, ABRIR):
-        exigir(verificar() == (MONTAR, bruto, mapa), "Montagem cancelada. Confira o volume.")
+        exigir(verificar(esperado) == (MONTAR, bruto, mapa), "Montagem cancelada. Confira o volume.")
         if not DESTINO.exists():
             sudo("/usr/bin/mkdir", "-p", "-m", "0755", str(DESTINO))
-        exigir(verificar() == (MONTAR, bruto, mapa), "Destino alterado.")
+        exigir(verificar(esperado) == (MONTAR, bruto, mapa), "Destino alterado.")
         sudo("/usr/bin/mount", "-t", "ext4", "-o", "rw,nosuid,nodev,relatime",
              str(mapa), str(DESTINO))
-        exigir(verificar()[0] == FECHAR, "Confira a montagem.")
+        exigir(verificar(esperado)[0] == FECHAR, "Confira a montagem.")
         print("dados montado em", DESTINO)
     else:
         if acao == FECHAR:
             livre()
             sudo("/usr/bin/umount", str(DESTINO))
-        exigir(verificar() == (MONTAR, bruto, mapa), "O volume ainda está montado.")
+        exigir(verificar(esperado) == (MONTAR, bruto, mapa), "O volume ainda está montado.")
         sudo("/usr/sbin/cryptsetup", "close", mapa.name)
         print("dados bloqueado.")
 
 
 if __name__ == "__main__":
     try:
-        with PERFIL.open() as arquivo:
+        with abrir_perfil() as arquivo:
             fcntl.flock(arquivo, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            executar(sys.argv[1])
+            exigir(len(sys.argv) == 2, "Informe uma ação.")
+            esperado = perfil()
+            exigir(os.path.samestat(os.fstat(arquivo.fileno()), PERFIL.lstat()), "Perfil substituído.")
+            executar(sys.argv[1], esperado)
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as erro:
         sys.exit(f"Operação interrompida. Confira o estado em Armazenamento.\n{erro}")

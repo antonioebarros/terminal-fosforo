@@ -56,7 +56,7 @@ def simbolo(widget, cr):
 def resumo(shell, opcoes, foto, fechar=None):
     linha = Gtk.Box(spacing=22)
     linha.get_style_context().add_class("ficha")
-    if foto:
+    if foto and not opcoes["privado"]:
         limite = 80 + round(1.2 * opcoes["tamanho_retrato"])
         escala = limite / max(foto.get_width(), foto.get_height())
         largura = max(1, round(foto.get_width() * escala))
@@ -79,7 +79,9 @@ def resumo(shell, opcoes, foto, fechar=None):
             label.get_style_context().add_class("luz")
         return label
 
-    titulo = texto(f"{pwd.getpwuid(os.getuid()).pw_name}@{platform.node()}", True)
+    usuario = "" if opcoes["privado"] or opcoes["ocultar_usuario"] else pwd.getpwuid(os.getuid()).pw_name
+    maquina = "" if opcoes["privado"] or opcoes["ocultar_maquina"] else platform.node()
+    titulo = texto("@".join(filter(None, (usuario, maquina))) or "Terminal Fósforo", True)
     titulo.get_style_context().add_class("maquina")
     titulo.set_margin_bottom(5)
     grade.attach(titulo, 0, 0, 2, 1)

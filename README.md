@@ -6,8 +6,8 @@ Aplicativo Linux em Python 3, GTK 3 e VTE 2.91.
 
 Na pasta que contém o pacote, escolha o comando da sua distribuição.
 
-- Debian 13 — `sudo apt install ./terminal-fosforo_0.2.0-1_all.deb`
-- Fedora com DNF — `sudo dnf install ./terminal-fosforo-0.2.0-1.noarch.rpm`
+- Debian 13 — `sudo apt install ./terminal-fosforo_0.2.1-1_all.deb`
+- Fedora com DNF — `sudo dnf install ./terminal-fosforo-0.2.1-1.noarch.rpm`
 
 Abra **Terminal Fósforo** pelo menu de aplicativos ou com `terminal-fosforo`. Os pacotes não incluem configurações, imagens pessoais ou perfis de discos. A seção Pacotes usa APT no Debian e DNF no Fedora. Os recursos de disco dependem de utilitários e permissões locais.
 
@@ -58,6 +58,19 @@ Clique no ícone de paleta no canto inferior esquerdo. A prévia acompanha os aj
 
 O botão **+** fica à esquerda das abas. À direita ficam as ferramentas de resumo, pesquisa, divisão e fechamento de painel. O rodapé mostra a pasta do painel ativo.
 
+### Privacidade
+
+O **Modo privado** em **Aparência → Privacidade** é opcional. A escolha é salva e pode ser desfeita sem perder os ajustes individuais.
+
+- Oculta o usuário, o computador e o retrato no resumo e substitui o caminho do rodapé por “Modo privado”.
+- Impede consultas na seção Registros e em Serviços → Erros recentes. Limpa os resultados dessas telas ao alternar a proteção. Não apaga os registros do sistema.
+- Limita a 60 segundos a disponibilidade das novas cópias feitas pelos controles do Fósforo. Uma cópia posterior de outro aplicativo é preservada. Em ambientes sem suporte à cópia temporária, o aplicativo avisa em vez de recorrer à cópia comum.
+- O controle de rolagem é independente e vale apenas para novos painéis. Ele não modifica o histórico do Bash ou de outros shells.
+
+O modo privado não isola processos. A saída do terminal, outras consultas, nomes de arquivos, o papel de parede, a seleção primária do Linux, o histórico do shell e gerenciadores externos de cópias podem conter informações pessoais. O recurso não apaga cópias anteriores. Confira a janela antes de compartilhar a tela.
+
+As preferências guardam caminhos locais em JSON. Novas pastas de preferências são criadas com acesso restrito ao usuário. Os arquivos de configuração não acompanham os instaladores.
+
 ### Resumo do sistema
 
 A primeira aba mostra o resumo acima do prompt. Use **Ctrl + Shift + I** ou o botão de informações para alternar o resumo em qualquer aba. Os dados são locais e atualizados ao reabrir o painel. O resumo fica fixo, fora do histórico do shell.
@@ -88,7 +101,7 @@ Serviços, contêineres, armazenamento e rede permitem consultas. Perfis persona
 
 ## Verificação
 
-Execute `python3 teste.py` para testar preferências, argumentos do APT e contraste de cores sólidas. Em uma sessão gráfica com VTE instalado, execute `SHELL=/bin/sh /usr/bin/python3 teste_gui.py`. O teste usa preferências temporárias e salva capturas fosforo-*.png no diretório temporário.
+Execute `python3 teste.py` para testar preferências, argumentos do APT e contraste de cores sólidas. Em uma sessão gráfica com VTE instalado, execute `SHELL=/bin/sh /usr/bin/python3 teste_gui.py`. O teste usa preferências temporárias e mantém as capturas somente em memória. As imagens de documentação abaixo usam dados de demonstração.
 
 ## Capturas de teste
 
@@ -104,7 +117,7 @@ Execute `python3 teste.py` para testar preferências, argumentos do APT e contra
 
 ### Disco LUKS dados
 
-O perfil opcional em `~/.config/terminal-fosforo/luks.json` guarda somente os UUIDs externo e interno e o nome do mapeamento. O perfil deste computador fica fora do Git. Os controles são específicos para um volume LUKS com ext4 de rótulo dados, montado em `/media/<usuário>/dados`. Não há alterações no fstab ou no crypttab.
+O perfil opcional em `~/.config/terminal-fosforo/luks.json` guarda somente os UUIDs externo e interno e o nome do mapeamento. O perfil fica fora do Git. O arquivo deve pertencer ao usuário, sem permissões para grupo ou outros (por exemplo, 600). Links simbólicos não são aceitos. Se o perfil for inválido, os controles ficam indisponíveis. Os controles são específicos para um volume LUKS com ext4 de rótulo dados, montado em `/media/<usuário>/dados`. Não há alterações no fstab ou no crypttab.
 
 Em Armazenamento, expanda **dados**. Quando bloqueado, escolha **Desbloquear e montar**. Se já estiver aberto, escolha **Montar** ou **Bloquear**. A aba Disco recebe as solicitações do sudo e do cryptsetup. Volte a Armazenamento para consultar o resultado, inclusive se a montagem falhar depois do desbloqueio.
 

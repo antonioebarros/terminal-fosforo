@@ -18,8 +18,6 @@ def foto(nome):
     esperar()
     win = app.get_window()
     captura = Gdk.pixbuf_get_from_window(win,0,0,win.get_width(),win.get_height())
-    captura.savev(
-        str(Path(tempfile.gettempdir())/f"fosforo-{nome}.png"), "png", [], [])
     return captura
 
 
@@ -150,6 +148,18 @@ with tempfile.TemporaryDirectory() as pasta:
         t.unselect_all()
         t.feed_child(b"\x0c")
         esperar()
+    app.modo_privado.set_active(True)
+    assert tema.preferencias()["privado"]
+    assert app.caminho.get_text() == "Modo privado"
+    assert not app.privacidade.get_sensitive()
+    with patch("resumo.consultar") as consulta:
+        app.abrir("Registros")
+        esperar()
+        consulta.assert_not_called()
+    app.abrir("Terminal")
+    app.modo_privado.set_active(False)
+    assert app.privacidade.get_sensitive()
+    assert app.caminho.get_text() != "Modo privado"
     assert app.pagina().ficha.get_visible()
     atalho = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
     atalho.keyval = Gdk.KEY_I
@@ -175,7 +185,7 @@ with tempfile.TemporaryDirectory() as pasta:
     for nome, categoria in app.categorias.items():
         categoria.clicked()
         assert app.secoes.get_visible_child_name() == nome
-        assert app.amostra_fundo.get_visible() == (nome != "Resumo")
+        assert app.amostra_fundo.get_visible() == (nome not in ("Resumo", "Privacidade"))
     app.categorias["Cores"].clicked()
     cor_teste = Gdk.RGBA()
     cor_teste.parse("#ABCDEF")
